@@ -18,6 +18,8 @@ use serde::{Serialize, de::DeserializeOwned};
 
 #[cfg(feature = "introspection")]
 use crate::monitors::stats::PerfFeature;
+#[cfg(feature = "introspection")]
+use crate::monitors::fuzzerlog_add_kept_reason;
 #[cfg(feature = "std")]
 use crate::monitors::stats::{AggregatorOps, UserStats, UserStatsValue};
 use crate::{
@@ -437,7 +439,10 @@ where
                     .append_metadata(state, manager, observers, &mut testcase)?;
                 let id = state.corpus_mut().add(testcase)?;
                 self.scheduler_mut().on_add(state, id)?;
-
+                #[cfg(feature = "introspection")]
+                unsafe {
+                    fuzzerlog_add_kept_reason("feedback\x00".as_ptr() as *const i8);
+                };
                 Ok(Some(id))
             }
             ExecuteInputResult::Solution => {
@@ -453,7 +458,10 @@ where
                 self.objective_mut()
                     .append_metadata(state, manager, observers, &mut testcase)?;
                 state.solutions_mut().add(testcase)?;
-
+                #[cfg(feature = "introspection")]
+                unsafe {
+                    fuzzerlog_add_kept_reason("solution\x00".as_ptr() as *const i8);
+                };
                 Ok(None)
             }
         }

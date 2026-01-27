@@ -21,6 +21,9 @@ use crate::{
     state::{HasCorpus, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
+
 const RECUR_THRESHOLD: usize = 5;
 
 /// A random mutator for grammar fuzzing
@@ -51,6 +54,8 @@ where
             input.terminals_mut().truncate(size);
         }
         if self.generator.append_generated_terminals(input, state) > 0 {
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("GramatronRandom\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         } else {
             Ok(MutationResult::Skipped)
@@ -138,6 +143,13 @@ where
 
         let mut other_testcase = state.corpus().get(id)?.borrow_mut();
 
+        // fuzzerloglib: splice
+        #[cfg(feature = "introspection")]
+        unsafe {
+            let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+            fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+        };
+
         if !other_testcase.has_metadata::<GramatronIdxMapMetadata>() {
             let meta = GramatronIdxMapMetadata::new(other_testcase.load_input(state.corpus())?);
             other_testcase.add_metadata(meta);
@@ -161,6 +173,9 @@ where
                 input
                     .terminals_mut()
                     .extend_from_slice(&other.terminals()[from..]);
+
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("GramatronSplice\x00".as_ptr() as *const i8); };
 
                 Ok(MutationResult::Mutated)
             },
@@ -280,6 +295,8 @@ where
         }
 
         input.terminals_mut().extend_from_slice(&self.suffix);
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("GramatronRecursion\x00".as_ptr() as *const i8); };
 
         Ok(MutationResult::Mutated)
     }

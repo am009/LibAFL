@@ -22,6 +22,9 @@ use crate::{
     state::{HasCorpus, HasMaxSize, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 /// Unicode category data, as used by string analysis and mutators.
 #[expect(missing_docs, clippy::redundant_static_lifetimes)]
 pub mod unicode_categories;
@@ -329,6 +332,9 @@ where
                 }
             };
 
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("UnicodeCategoryRand\x00".as_ptr() as *const i8); };
+
             return Ok(rand_replace_range(state, input, range, char_gen));
         }
 
@@ -384,6 +390,8 @@ where
                 }
             };
 
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("UnicodeSubcategoryRand\x00".as_ptr() as *const i8); };
             return Ok(rand_replace_range(state, input, range, char_gen));
         }
 
@@ -447,6 +455,8 @@ where
 
             input.0.splice(range, token.iter().copied());
             input.1 = extract_metadata(input.0.mutator_bytes());
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("UnicodeCategoryTokenReplace\x00".as_ptr() as *const i8); };
             return Ok(MutationResult::Mutated);
         }
 
@@ -510,6 +520,8 @@ where
 
             input.0.splice(range, token.iter().copied());
             input.1 = extract_metadata(input.0.mutator_bytes());
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("UnicodeSubcategoryTokenReplace\x00".as_ptr() as *const i8); };
             return Ok(MutationResult::Mutated);
         }
 

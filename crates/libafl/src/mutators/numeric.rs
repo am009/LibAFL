@@ -17,6 +17,9 @@ use crate::{
     state::{HasCorpus, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 /// All mutators for integer-like inputs
 pub type IntMutatorsType = tuple_list_type!(
     BitFlipMutator,
@@ -270,6 +273,8 @@ where
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
         let offset = state.rand_mut().choose(0..size_of::<I>()).unwrap();
         input.flip_bit_at(offset);
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BitFlip\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -298,6 +303,8 @@ where
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
         input.flip_all_bits();
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("Negate\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -326,6 +333,8 @@ where
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
         input.wrapping_inc();
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("Inc\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -354,6 +363,8 @@ where
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
         input.wrapping_dec();
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("Dec\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -382,6 +393,8 @@ where
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
         input.twos_complement();
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("TwosComplement\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -412,6 +425,8 @@ where
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
         // set to random data byte-wise since the RNGs don't work for all numeric types
         input.randomize(state.rand_mut());
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("Rand\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -448,6 +463,8 @@ where
 
         let other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
         *input = *other_testcase.input().as_ref().unwrap();
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("Crossover\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -499,6 +516,8 @@ where
         let other_input = other_testcase.input().as_ref().unwrap();
         let mapped_input = (self.input_mapper)(other_input).clone();
         *input = mapped_input;
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("MappedCrossover\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]

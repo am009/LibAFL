@@ -19,6 +19,8 @@ use crate::{
     start_timer,
     state::{HasCurrentTestcase, HasExecutions, HasRand, MaybeHasClientPerfMonitor},
 };
+#[cfg(feature = "introspection")]
+use crate::{monitors::{fuzzerlog_set_current_seed_name, fuzzerlog_changed_seed, fuzzerlog_previous_chances, fuzzerlog_reset_chances, fuzzerlog_increase_chances}};
 
 #[cfg_attr(
     any(not(feature = "serdeany_autoreg"), miri),
@@ -255,6 +257,18 @@ where
         let Ok(input) = I::try_transform_from(&mut testcase, state) else {
             return Ok(());
         };
+
+        #[cfg(feature = "introspection")]
+        unsafe {
+            // fuzzerlog_set_current_seed_name(testcase.filename().cloned().unwrap().as_ptr());
+            let cstr = std::ffi::CString::new(testcase.filename().clone().unwrap()).unwrap();
+            fuzzerlog_set_current_seed_name(cstr.as_ptr());
+            if fuzzerlog_changed_seed() != 0 {
+                fuzzerlog_previous_chances();
+                fuzzerlog_reset_chances();
+            }
+        };
+
         drop(testcase);
         mark_feature_time!(state, PerfFeature::GetInputFromCorpus);
 
@@ -267,6 +281,8 @@ where
                         break;
                     }
 
+                    #[cfg(feature = "introspection")]
+                    unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }
@@ -278,12 +294,16 @@ where
                         break;
                     }
 
+                    #[cfg(feature = "introspection")]
+                    unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }
             (None, Some(iters)) => {
                 // perform n iterations
                 for _ in 1..=iters {
+                    #[cfg(feature = "introspection")]
+                    unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }
@@ -293,6 +313,8 @@ where
                     .iterations(state)?
                     .saturating_sub(self.execs_since_progress_start(state)? as usize);
                 for _ in 1..=iters {
+                    #[cfg(feature = "introspection")]
+                    unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }

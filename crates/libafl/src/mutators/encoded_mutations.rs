@@ -22,6 +22,9 @@ use crate::{
     state::{HasCorpus, HasMaxSize, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 /// Set a code in the input as a random value
 #[derive(Debug, Default)]
 pub struct EncodedRandMutator;
@@ -33,6 +36,8 @@ impl<S: HasRand> Mutator<EncodedInput, S> for EncodedRandMutator {
         } else {
             let val = state.rand_mut().choose(input.codes_mut()).unwrap();
             *val = state.rand_mut().next() as u32;
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("EncodedRand\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -72,6 +77,8 @@ impl<S: HasRand> Mutator<EncodedInput, S> for EncodedIncMutator {
         } else {
             let val = state.rand_mut().choose(input.codes_mut()).unwrap();
             *val = val.wrapping_add(1);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("EncodedInc\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -111,6 +118,8 @@ impl<S: HasRand> Mutator<EncodedInput, S> for EncodedDecMutator {
         } else {
             let val = state.rand_mut().choose(input.codes_mut()).unwrap();
             *val = val.wrapping_sub(1);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("EncodedDec\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -154,6 +163,8 @@ impl<S: HasRand> Mutator<EncodedInput, S> for EncodedAddMutator {
                 0 => val.wrapping_add(num),
                 _ => val.wrapping_sub(num),
             };
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("EncodedAdd\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -204,6 +215,8 @@ impl<S: HasRand> Mutator<EncodedInput, S> for EncodedDeleteMutator {
             .below(unsafe { NonZero::new(size - off).unwrap_unchecked() });
         input.codes_mut().drain(off..off + len);
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("EncodedDelete\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -279,6 +292,8 @@ where
             buffer_copy(input.codes_mut(), &self.tmp_buf, 0, off, len);
         };
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("EncodedInsertCopy\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -334,6 +349,8 @@ impl<S: HasRand> Mutator<EncodedInput, S> for EncodedCopyMutator {
         unsafe {
             buffer_self_copy(input.codes_mut(), from, to, len);
         }
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("EncodedCopy\x00".as_ptr() as *const i8); };
 
         Ok(MutationResult::Mutated)
     }
@@ -425,6 +442,8 @@ where
             buffer_self_copy(input.codes_mut(), to, to + len, size - to);
             buffer_copy(input.codes_mut(), other.codes(), from, to, len);
         }
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("EncodedCrossoverInsert\x00".as_ptr() as *const i8); };
 
         Ok(MutationResult::Mutated)
     }
@@ -506,6 +525,8 @@ where
         unsafe {
             buffer_copy(input.codes_mut(), other.codes(), from, to, len);
         }
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("EncodedCrossoverReplace\x00".as_ptr() as *const i8); };
 
         Ok(MutationResult::Mutated)
     }

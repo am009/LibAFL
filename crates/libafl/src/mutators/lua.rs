@@ -25,6 +25,9 @@ use crate::{
     state::{HasMaxSize, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 // Note: Loops including, and above, ~400 instructions never trigger in LuaJIT due to jitting.
 /// How many steps to take before timeout-ing from a mutator
 const DEFAULT_TIMEOUT_STEPS: u32 = 1_000_000;
@@ -231,7 +234,7 @@ where
                 }
             }
         };
-        if self.eat_errors {
+        let result2 = if self.eat_errors {
             log::debug!("Mutation Errored: {}", &self.func);
             self.errored = true;
             if result.is_err() {
@@ -241,7 +244,15 @@ where
             }
         } else {
             result
+        };
+        match result2 {
+            Ok(MutationResult::Mutated) => {
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("Lua\x00".as_ptr() as *const i8); };
+            }
+            _ => {}
         }
+        result2
     }
 
     #[inline]

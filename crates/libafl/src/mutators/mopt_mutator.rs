@@ -20,6 +20,9 @@ use crate::{
     state::{HasCorpus, HasRand, HasSolutions},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 /// A Struct for managing MOpt-mutator parameters.
 ///
 /// There are 2 modes for `MOpt` scheduler, the core fuzzing mode and the pilot fuzzing mode.
@@ -375,6 +378,8 @@ where
 {
     #[inline]
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("StdMOpt\x00".as_ptr() as *const i8); };
         self.finds_before = state.corpus().count() + state.solutions().count();
         self.scheduled_mutate(state, input)
     }

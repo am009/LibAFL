@@ -22,6 +22,9 @@ use crate::{
     state::HasRand,
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 /// The randomic mutator for `Nautilus` grammar.
 pub struct NautilusRandomMutator<'a> {
     ctx: &'a Context,
@@ -59,6 +62,8 @@ impl<S: HasRand> Mutator<NautilusInput, S> for NautilusRandomMutator<'_> {
             Ok(MutationResult::Skipped)
         } else {
             input.tree = Tree::from_rule_vec(tmp, self.ctx);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("NautilusRandom\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -130,6 +135,8 @@ impl<S: HasRand> Mutator<NautilusInput, S> for NautilusRecursionMutator<'_> {
                 .unwrap();
             if !tmp.is_empty() {
                 input.tree = Tree::from_rule_vec(tmp, self.ctx);
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("NautilusRecursion\x00".as_ptr() as *const i8); };
                 return Ok(MutationResult::Mutated);
             }
         }
@@ -211,6 +218,8 @@ where
             Ok(MutationResult::Skipped)
         } else {
             input.tree = Tree::from_rule_vec(tmp, self.ctx);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("NautilusSplice\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }

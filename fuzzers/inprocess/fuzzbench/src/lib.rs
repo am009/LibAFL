@@ -24,7 +24,10 @@ use libafl::{
     feedbacks::{CrashFeedback, MaxMapFeedback},
     fuzzer::{Fuzzer, StdFuzzer},
     inputs::{BytesInput, HasTargetBytes},
-    monitors::SimpleMonitor,
+    monitors::{
+        fuzzerlog_add_mutator_name, fuzzerlog_changed_seed, fuzzerlog_end, fuzzerlog_start, fuzzerlog_chances,
+        fuzzerlog_previous_chances, fuzzerlog_reset_chances, fuzzerlog_set_current_seed_name, SimpleMonitor,
+    },
     mutators::{
         HavocScheduledMutator, StdMOptMutator, Tokens, havoc_mutations,
         token_mutations::I2SRandReplace, tokens_mutations,
@@ -54,9 +57,21 @@ use libafl_targets::{
     CmpLogObserver, libfuzzer_initialize, libfuzzer_test_one_input, std_edges_map_observer,
 };
 
+// Create a wrapper for correct type.
+extern "C" fn run_at_end() {
+    println!("Closing fuzzer log!");
+    unsafe {
+        fuzzerlog_end();
+    }
+}
+
 /// The fuzzer main (as `no_mangle` C function)
 #[unsafe(no_mangle)]
 pub extern "C" fn libafl_main() {
+    unsafe {
+        fuzzerlog_start();
+        nix::libc::atexit(run_at_end);
+    };
     // Registry the metadata types used in this fuzzer
     // Needed only on no_std
     // unsafe { RegistryBuilder::register::<Tokens>(); }

@@ -28,6 +28,8 @@ use crate::{
     corpus::{Corpus, CorpusId, InMemoryCorpus, Testcase},
     inputs::Input,
 };
+#[cfg(feature = "introspection")]
+use crate::monitors::fuzzerlog_new_seed_multi_reason;
 
 /// Creates the given `path` and returns an error if it fails.
 /// If the create succeeds, it will return the file.
@@ -408,6 +410,12 @@ impl<I> InMemoryOnDiskCorpus<I> {
             lockfile.write_all(ctr.to_string().as_bytes())?;
         }
 
+        #[cfg(feature = "introspection")]
+        unsafe {
+            // fuzzerlog_set_current_seed_name(testcase.filename().cloned().unwrap().as_ptr());
+            let cstr = std::ffi::CString::new(file_name.clone()).unwrap();
+            fuzzerlog_new_seed_multi_reason(cstr.as_ptr());
+        };
         if testcase.file_path().is_none() {
             *testcase.file_path_mut() = Some(self.dir_path.join(&file_name));
         }

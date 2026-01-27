@@ -22,6 +22,9 @@ use crate::{
     state::{HasCorpus, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 const RECURSIVE_REPLACEMENT_DEPTH: [usize; 6] = [2, 4, 8, 16, 32, 64];
 const MAX_RECURSIVE_REPLACEMENT_LEN: usize = 64 << 10;
 const CHOOSE_SUBINPUT_PROB: f64 = 0.5;
@@ -69,6 +72,8 @@ where
                 debug_assert!(items.first() == Some(&GeneralizedItem::Gap));
                 debug_assert!(items.last() == Some(&GeneralizedItem::Gap));
 
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("GrimoireExtensionMutator1\x00".as_ptr() as *const i8); };
                 return Ok(MutationResult::Mutated);
             }
         }
@@ -87,6 +92,8 @@ where
                 debug_assert!(items.first() == Some(&GeneralizedItem::Gap));
                 debug_assert!(items.last() == Some(&GeneralizedItem::Gap));
 
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("GrimoireExtensionMutator2\x00".as_ptr() as *const i8); };
                 return Ok(MutationResult::Mutated);
             }
         }
@@ -111,6 +118,8 @@ where
             debug_assert!(items.first() == Some(&GeneralizedItem::Gap));
             debug_assert!(items.last() == Some(&GeneralizedItem::Gap));
 
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("GrimoireExtensionMutator3\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
         _ => Ok(MutationResult::Skipped),
@@ -223,6 +232,11 @@ where
             self.scratch.clear();
 
             mutated = MutationResult::Mutated;
+        }
+
+        if mutated != MutationResult::Skipped {
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("GrimoireRecursiveReplacement\x00".as_ptr() as *const i8); };
         }
 
         Ok(mutated)
@@ -357,6 +371,11 @@ where
             }
         }
 
+        if mutated != MutationResult::Skipped {
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("GrimoireStringReplacement\x00".as_ptr() as *const i8); };
+        }
+
         Ok(mutated)
     }
     #[inline]
@@ -429,6 +448,8 @@ where
             MutationResult::Skipped
         } else {
             generalized.drain(min_idx..max_idx);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("GrimoireRandomDelete\x00".as_ptr() as *const i8); };
             MutationResult::Mutated
         };
 

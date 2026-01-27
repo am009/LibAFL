@@ -23,6 +23,9 @@ use crate::{
     state::{HasCorpus, HasMaxSize, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
+
 /// Mem move in the own vec
 #[inline]
 pub(crate) unsafe fn buffer_self_copy<T>(data: &mut [T], from: usize, to: usize, len: usize) {
@@ -138,6 +141,8 @@ where
             let bit = 1 << state.rand_mut().choose(0..8).unwrap();
             let byte = state.rand_mut().choose(input.mutator_bytes_mut()).unwrap();
             *byte ^= bit;
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("BitFlip\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -180,6 +185,8 @@ where
             Ok(MutationResult::Skipped)
         } else {
             *state.rand_mut().choose(input.mutator_bytes_mut()).unwrap() ^= 0xff;
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("ByteFlip\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -223,6 +230,8 @@ where
         } else {
             let byte = state.rand_mut().choose(input.mutator_bytes_mut()).unwrap();
             *byte = byte.wrapping_add(1);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("ByteInc\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -266,6 +275,8 @@ where
         } else {
             let byte = state.rand_mut().choose(input.mutator_bytes_mut()).unwrap();
             *byte = byte.wrapping_sub(1);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("ByteDec\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -309,6 +320,8 @@ where
         } else {
             let byte = state.rand_mut().choose(input.mutator_bytes_mut()).unwrap();
             *byte = (!(*byte)).wrapping_add(1);
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("ByteNeg\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -352,6 +365,8 @@ where
         } else {
             let byte = state.rand_mut().choose(input.mutator_bytes_mut()).unwrap();
             *byte ^= 1 + state.rand_mut().below(nonzero!(254)) as u8;
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("ByteRand\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         }
     }
@@ -421,6 +436,8 @@ macro_rules! add_mutator_impl {
                     // set bytes to mutated value
                     let new_bytes = &mut input.mutator_bytes_mut()[index..index + size_of::<$size>()];
                     new_bytes.copy_from_slice(&new_val.to_ne_bytes());
+                    #[cfg(feature = "introspection")]
+                    unsafe { fuzzerlog_add_mutator_name("$name\x00".as_ptr() as *const i8); };
                     Ok(MutationResult::Mutated)
                 }
             }
@@ -483,6 +500,8 @@ macro_rules! interesting_mutator_impl {
                         _ => val.to_le_bytes(),
                     };
                     bytes[idx..idx + size_of::<$size>()].copy_from_slice(&new_bytes);
+                    #[cfg(feature = "introspection")]
+                    unsafe { fuzzerlog_add_mutator_name("$name\x00".as_ptr() as *const i8); };
                     Ok(MutationResult::Mutated)
                 }
             }
@@ -540,6 +559,8 @@ where
 
         input.drain(range);
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesDelete\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -599,6 +620,8 @@ where
             );
         }
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesExpand\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -675,6 +698,8 @@ where
         }
         buffer_set(input.mutator_bytes_mut(), offset, amount, val);
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesInsert\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -746,6 +771,8 @@ where
         }
         buffer_set(input.mutator_bytes_mut(), offset, amount, val);
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesRandInsert\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -797,6 +824,8 @@ where
         let quantity = range.len();
         buffer_set(input.mutator_bytes_mut(), range.start, quantity, val);
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesSet\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -848,6 +877,8 @@ where
         let quantity = range.len();
         buffer_set(input.mutator_bytes_mut(), range.start, quantity, val);
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesRandSet\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -905,6 +936,8 @@ where
             buffer_self_copy(input.mutator_bytes_mut(), range.start, target, range.len());
         }
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesCopy\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -989,6 +1022,8 @@ where
                 range.len(),
             );
         }
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("BytesInsertCopy\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -1124,6 +1159,8 @@ where
                     );
                 }
             }
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("BytesSwapMutator1\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         } else if first.end != size {
             // # Safety
@@ -1209,6 +1246,8 @@ where
                 }
             }
 
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("BytesSwapMutator2\x00".as_ptr() as *const i8); };
             Ok(MutationResult::Mutated)
         } else {
             Ok(MutationResult::Skipped)
@@ -1325,13 +1364,21 @@ where
         // No need to load the input again, it'll still be cached.
         let other = other_testcase.input().as_ref().unwrap();
 
-        Ok(Self::crossover_insert(
+        let result2 = Ok(Self::crossover_insert(
             input,
             size,
             target,
             range,
             other.mutator_bytes(),
-        ))
+        ));
+        match result2 {
+            Ok(MutationResult::Mutated) => {
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("CrossoverInsert\x00".as_ptr() as *const i8); };
+            }
+            _ => {}
+        }
+        result2
     }
     #[inline]
     fn post_exec(
@@ -1429,12 +1476,20 @@ where
         // No need to load the input again, it'll still be cached.
         let other = other_testcase.input().as_ref().unwrap();
 
-        Ok(Self::crossover_replace(
+        let result2 = Ok(Self::crossover_replace(
             input,
             target,
             range,
             other.mutator_bytes(),
-        ))
+        ));
+        match result2 {
+            Ok(MutationResult::Mutated) => {
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("CrossoverReplace\x00".as_ptr() as *const i8); };
+            }
+            _ => {}
+        }
+        result2
     }
     #[inline]
     fn post_exec(
@@ -1549,13 +1604,21 @@ where
         }
         let mapped_other_input = wrapped_mapped_other_input.unwrap();
 
-        Ok(CrossoverInsertMutator::crossover_insert(
+        let result2 = Ok(CrossoverInsertMutator::crossover_insert(
             input,
             size,
             target,
             range,
             mapped_other_input,
-        ))
+        ));
+        match result2 {
+            Ok(MutationResult::Mutated) => {
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("MappedCrossoverInsert\x00".as_ptr() as *const i8); };
+            }
+            _ => {}
+        }
+        result2
     }
     #[inline]
     fn post_exec(
@@ -1644,12 +1707,20 @@ where
         }
         let mapped_other_input = wrapped_mapped_other_input.unwrap();
 
-        Ok(CrossoverReplaceMutator::crossover_replace(
+        let result2 = Ok(CrossoverReplaceMutator::crossover_replace(
             input,
             target,
             range,
             mapped_other_input,
-        ))
+        ));
+        match result2 {
+            Ok(MutationResult::Mutated) => {
+                #[cfg(feature = "introspection")]
+                unsafe { fuzzerlog_add_mutator_name("MappedCrossoverReplace\x00".as_ptr() as *const i8); };
+            }
+            _ => {}
+        }
+        result2
     }
     #[inline]
     fn post_exec(
@@ -1705,6 +1776,12 @@ where
 
         let (first_diff, last_diff) = {
             let mut other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
+            
             let other = other_testcase.load_input(state.corpus())?;
 
             let (f, l) = locate_diffs(input.mutator_bytes(), other.mutator_bytes());
@@ -1727,6 +1804,8 @@ where
             other.mutator_bytes()[split_at..].iter().copied(),
         );
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("Splice\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]

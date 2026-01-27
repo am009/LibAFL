@@ -35,6 +35,9 @@ use crate::{
     state::{HasCorpus, HasMaxSize, HasRand},
 };
 
+#[cfg(feature = "introspection")]
+use crate::monitors::{fuzzerlog_add_mutator_name};
+
 /// A state metadata holding a list of tokens
 #[expect(clippy::unsafe_derive_deserialize)]
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -350,6 +353,8 @@ where
             buffer_copy(input.mutator_bytes_mut(), token, 0, off, len);
         }
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("TokenInsert\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -414,6 +419,8 @@ where
             buffer_copy(input.mutator_bytes_mut(), token, 0, off, len);
         }
 
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("TokenReplace\x00".as_ptr() as *const i8); };
         Ok(MutationResult::Mutated)
     }
     #[inline]
@@ -605,6 +612,10 @@ where
             }
         }
 
+        if result == MutationResult::Mutated {
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("I2SRandReplace\x00".as_ptr() as *const i8); };
+        }
         Ok(result)
     }
     #[inline]
@@ -817,6 +828,10 @@ where
             }
         }
 
+        if result == MutationResult::Mutated {
+            #[cfg(feature = "introspection")]
+            unsafe { fuzzerlog_add_mutator_name("I2SRandReplaceBinonly\x00".as_ptr() as *const i8); };
+        }
         Ok(result)
     }
     #[inline]
@@ -1335,6 +1350,8 @@ where
         input: &I,
         max_count: Option<usize>,
     ) -> Result<Vec<I>, Error> {
+        #[cfg(feature = "introspection")]
+        unsafe { fuzzerlog_add_mutator_name("AFLppRedQueen\x00".as_ptr() as *const i8); };
         // TODO
         // handle 128-bits logs
         let size = input.mutator_bytes().len();
