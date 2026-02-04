@@ -101,21 +101,22 @@ impl SimplePrintingMonitor {
     }
 }
 
+#[allow(missing_docs)]
 #[cfg(feature = "introspection")]
 unsafe extern "C" {
     pub fn fuzzerlog_reset_chances();
     pub fn fuzzerlog_increase_chances();
     pub fn fuzzerlog_reset_mutator_names();
-    pub fn fuzzerlog_add_mutator_name(mutator_name: *mut ::std::os::raw::c_char);
+    pub fn fuzzerlog_add_mutator_name(mutator_name: *const ::std::os::raw::c_char);
     pub fn fuzzerlog_get_mutated() -> ::std::os::raw::c_int;
     pub fn fuzzerlog_new_seed(
-        seed_name: *mut ::std::os::raw::c_char,
-        kept_reason: *mut ::std::os::raw::c_char,
+        seed_name: *const ::std::os::raw::c_char,
+        kept_reason: *const ::std::os::raw::c_char,
     );
     pub fn fuzzerlog_reset_current_seed_name();
-    pub fn fuzzerlog_set_current_seed_name(seed_name: *mut ::std::os::raw::c_char);
+    pub fn fuzzerlog_set_current_seed_name(seed_name: *const ::std::os::raw::c_char);
     pub fn fuzzerlog_changed_seed() -> ::std::os::raw::c_int;
-    pub fn fuzzerlog_set_splice_seed_name(seed_name: *mut ::std::os::raw::c_char);
+    pub fn fuzzerlog_set_splice_seed_name(seed_name: *const ::std::os::raw::c_char);
     pub fn fuzzerlog_chances();
     pub fn fuzzerlog_previous_chances();
     pub fn fuzzerlog_start();
@@ -129,8 +130,8 @@ unsafe extern "C" {
     pub fn fuzzerlog_conf(str: *const ::std::os::raw::c_char);
     pub fn fuzzerlog_get_chance() -> ::std::os::raw::c_int;
     pub fn fuzzerlog_reset_kept_reasons();
-    pub fn fuzzerlog_new_seed_multi_reason(seed_name: *mut ::std::os::raw::c_char);
-    pub fn fuzzerlog_add_kept_reason(kept_reason: *mut ::std::os::raw::c_char);
+    pub fn fuzzerlog_new_seed_multi_reason(seed_name: *const ::std::os::raw::c_char);
+    pub fn fuzzerlog_add_kept_reason(kept_reason: *const ::std::os::raw::c_char);
 }
 
 #[cfg(feature = "std")]

@@ -23,7 +23,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 const RECURSIVE_REPLACEMENT_DEPTH: [usize; 6] = [2, 4, 8, 16, 32, 64];
 const MAX_RECURSIVE_REPLACEMENT_LEN: usize = 64 << 10;

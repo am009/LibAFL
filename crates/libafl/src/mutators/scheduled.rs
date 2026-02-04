@@ -26,7 +26,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 /// The metadata placed in a [`crate::corpus::Testcase`] by a [`LoggerScheduledMutator`].
 #[derive(Debug, Serialize, Deserialize)]

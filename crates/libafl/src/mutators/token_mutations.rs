@@ -36,7 +36,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 /// A state metadata holding a list of tokens
 #[expect(clippy::unsafe_derive_deserialize)]

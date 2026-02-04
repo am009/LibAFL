@@ -23,7 +23,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 /// Unicode category data, as used by string analysis and mutators.
 #[expect(missing_docs, clippy::redundant_static_lifetimes)]

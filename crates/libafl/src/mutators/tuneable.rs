@@ -22,7 +22,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 /// Metadata in the state, that controls the behavior of the [`TuneableScheduledMutator`] at runtime
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

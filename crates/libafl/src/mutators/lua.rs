@@ -26,7 +26,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 // Note: Loops including, and above, ~400 instructions never trigger in LuaJIT due to jitting.
 /// How many steps to take before timeout-ing from a mutator

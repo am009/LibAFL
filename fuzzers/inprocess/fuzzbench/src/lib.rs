@@ -25,8 +25,7 @@ use libafl::{
     fuzzer::{Fuzzer, StdFuzzer},
     inputs::{BytesInput, HasTargetBytes},
     monitors::{
-        fuzzerlog_add_mutator_name, fuzzerlog_changed_seed, fuzzerlog_end, fuzzerlog_start, fuzzerlog_chances,
-        fuzzerlog_previous_chances, fuzzerlog_reset_chances, fuzzerlog_set_current_seed_name, SimpleMonitor,
+        fuzzerlog_end, fuzzerlog_start, SimpleMonitor,
     },
     mutators::{
         HavocScheduledMutator, StdMOptMutator, Tokens, havoc_mutations,

@@ -18,7 +18,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 /// All mutators for integer-like inputs
 pub type IntMutatorsType = tuple_list_type!(

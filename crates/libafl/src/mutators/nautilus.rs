@@ -23,7 +23,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::{fuzzerlog_add_mutator_name};
+use crate::monitors::fuzzerlog_add_mutator_name;
 
 /// The randomic mutator for `Nautilus` grammar.
 pub struct NautilusRandomMutator<'a> {
