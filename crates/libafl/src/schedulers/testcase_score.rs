@@ -39,9 +39,43 @@ where
 {
     #[expect(clippy::cast_precision_loss)]
     fn compute(state: &S, entry: &mut Testcase<I>) -> Result<f64, Error> {
-        // TODO maybe enforce entry.exec_time().is_some()
-        Ok(entry.exec_time().map_or(1, |d| d.as_millis()) as f64
-            * entry.load_len(state.corpus())? as f64)
+        use std::sync::OnceLock;
+
+        // Use static variables to cache environment variable check results, avoiding repeated getenv calls
+        static IGNORE_LEN: OnceLock<bool> = OnceLock::new();
+        static IGNORE_TIME: OnceLock<bool> = OnceLock::new();
+
+        let ignore_len = *IGNORE_LEN.get_or_init(|| {
+            let val = std::env::var("LIBAFL_IGNORE_LEN_PENALTY").is_ok();
+            if val {
+                eprintln!("[LibAFL] LIBAFL_IGNORE_LEN_PENALTY set: disabling length penalty in seed scheduling");
+            }
+            val
+        });
+
+        let ignore_time = *IGNORE_TIME.get_or_init(|| {
+            let val = std::env::var("LIBAFL_IGNORE_TIME_PENALTY").is_ok();
+            if val {
+                eprintln!("[LibAFL] LIBAFL_IGNORE_TIME_PENALTY set: disabling time penalty in seed scheduling");
+            }
+            val
+        });
+
+        // Original logic: execution_time_ms * input_length
+        // When disabled: set corresponding factor to 1.0, which doesn't affect the penalty value
+        let time_factor = if ignore_time {
+            1.0
+        } else {
+            entry.exec_time().map_or(1, |d| d.as_millis()) as f64
+        };
+
+        let len_factor = if ignore_len {
+            1.0
+        } else {
+            entry.load_len(state.corpus())? as f64
+        };
+
+        Ok(time_factor * len_factor)
     }
 }
 
@@ -276,6 +310,25 @@ where
     /// Compute the `weight` used in weighted corpus entry selection algo
     #[expect(clippy::cast_precision_loss)]
     fn compute(state: &S, entry: &mut Testcase<I>) -> Result<f64, Error> {
+        use std::sync::OnceLock;
+
+        // Use static variables to cache environment variable check results
+        static IGNORE_TIME_WEIGHT: OnceLock<bool> = OnceLock::new();
+        static IGNORE_COVERAGE: OnceLock<bool> = OnceLock::new();
+
+        let ignore_time = *IGNORE_TIME_WEIGHT.get_or_init(|| {
+            // Note: print message is handled in LenTimeMulTestcasePenalty, no duplicate print here
+            std::env::var("LIBAFL_IGNORE_TIME_PENALTY").is_ok()
+        });
+
+        let ignore_coverage = *IGNORE_COVERAGE.get_or_init(|| {
+            let val = std::env::var("LIBAFL_IGNORE_COVERAGE_WEIGHT").is_ok();
+            if val {
+                eprintln!("[LibAFL] LIBAFL_IGNORE_COVERAGE_WEIGHT set: disabling coverage weight in seed scheduling");
+            }
+            val
+        });
+
         let mut weight = 1.0;
         let psmeta = state.metadata::<SchedulerMetadata>()?;
 
@@ -310,7 +363,11 @@ where
             }
         }
 
-        weight *= avg_exec_us / q_exec_us;
+        // Apply execution time weight only if not disabled
+        if !ignore_time {
+            weight *= avg_exec_us / q_exec_us;
+        }
+
         weight *= if avg_bitmap_size.is_zero() {
             // This can happen when the bitmap size of the target is as small as 1.
             1.0
@@ -318,21 +375,24 @@ where
             libm::log2(q_bitmap_size).max(1.0) / avg_bitmap_size
         };
 
-        let tc_ref = match entry.metadata_map().get::<MapIndexesMetadata>() {
-            Some(meta) => meta.refcnt() as f64,
-            None => 0.0,
-        };
+        // Apply coverage weight only if not disabled
+        if !ignore_coverage {
+            let tc_ref = match entry.metadata_map().get::<MapIndexesMetadata>() {
+                Some(meta) => meta.refcnt() as f64,
+                None => 0.0,
+            };
 
-        let avg_top_size = match state.metadata::<TopRatedsMetadata>() {
-            Ok(m) => m.map().len() as f64,
-            Err(e) => {
-                return Err(Error::key_not_found(format!(
-                    "{e:?} You have to use Minimizer scheduler with this.",
-                )));
-            }
-        };
+            let avg_top_size = match state.metadata::<TopRatedsMetadata>() {
+                Ok(m) => m.map().len() as f64,
+                Err(e) => {
+                    return Err(Error::key_not_found(format!(
+                        "{e:?} You have to use Minimizer scheduler with this.",
+                    )));
+                }
+            };
 
-        weight *= 1.0 + (tc_ref / avg_top_size);
+            weight *= 1.0 + (tc_ref / avg_top_size);
+        }
 
         if favored {
             weight *= 5.0;
