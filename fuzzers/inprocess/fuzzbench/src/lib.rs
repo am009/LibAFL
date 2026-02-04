@@ -325,22 +325,6 @@ fn fuzz(
         println!("Warning: LLVMFuzzerInitialize failed with -1");
     }
 
-    // Setup a randomic Input2State stage
-    let i2s = StdMutationalStage::new(HavocScheduledMutator::new(tuple_list!(
-        I2SRandReplace::new()
-    )));
-
-    // Setup a MOPT mutator
-    let mutator = StdMOptMutator::new(
-        &mut state,
-        havoc_mutations().merge(tokens_mutations()),
-        7,
-        5,
-    )?;
-
-    let power: StdPowerMutationalStage<_, _, BytesInput, _, _, _> =
-        StdPowerMutationalStage::new(mutator);
-
     // A minimization+queue policy to get testcasess from the corpus
     let scheduler = IndexesLenTimeMinimizerScheduler::new(
         &edges_observer,
@@ -379,9 +363,6 @@ fn fuzz(
     // Setup a tracing stage in which we log comparisons
     let tracing = ShadowTracingStage::new();
 
-    // The order of the stages matter!
-    let mut stages = tuple_list!(calibration, tracing, i2s, power);
-
     // Read tokens
     if state.metadata_map().get::<Tokens>().is_none() {
         let mut toks = Tokens::default();
@@ -412,7 +393,52 @@ fn fuzz(
     // reopen file to make sure we're at the end
     log.replace(OpenOptions::new().append(true).create(true).open(logfile)?);
 
-    fuzzer.fuzz_loop(&mut stages, &mut executor, &mut state, &mut mgr)?;
+    // Check if MOpt should be disabled via environment variable
+    let disable_mopt = env::var("LIBAFL_DISABLE_MOPT").is_ok();
+
+    if disable_mopt {
+        println!("[LIBAFL] MOpt disabled via LIBAFL_DISABLE_MOPT, using HavocScheduledMutator (uniform random selection)");
+
+        // Setup a randomic Input2State stage
+        let i2s = StdMutationalStage::new(HavocScheduledMutator::new(tuple_list!(
+            I2SRandReplace::new()
+        )));
+
+        // Setup a Havoc mutator (uniform random selection instead of MOpt PSO)
+        let mutator = HavocScheduledMutator::with_max_stack_pow(
+            havoc_mutations().merge(tokens_mutations()),
+            7,
+        );
+
+        let power: StdPowerMutationalStage<_, _, BytesInput, _, _, _> =
+            StdPowerMutationalStage::new(mutator);
+
+        // The order of the stages matter!
+        let mut stages = tuple_list!(calibration, tracing, i2s, power);
+
+        fuzzer.fuzz_loop(&mut stages, &mut executor, &mut state, &mut mgr)?;
+    } else {
+        // Setup a randomic Input2State stage
+        let i2s = StdMutationalStage::new(HavocScheduledMutator::new(tuple_list!(
+            I2SRandReplace::new()
+        )));
+
+        // Setup a MOPT mutator
+        let mutator = StdMOptMutator::new(
+            &mut state,
+            havoc_mutations().merge(tokens_mutations()),
+            7,
+            5,
+        )?;
+
+        let power: StdPowerMutationalStage<_, _, BytesInput, _, _, _> =
+            StdPowerMutationalStage::new(mutator);
+
+        // The order of the stages matter!
+        let mut stages = tuple_list!(calibration, tracing, i2s, power);
+
+        fuzzer.fuzz_loop(&mut stages, &mut executor, &mut state, &mut mgr)?;
+    }
 
     // Never reached
     Ok(())
