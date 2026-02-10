@@ -20,7 +20,7 @@ use crate::{
     state::{HasCurrentTestcase, HasExecutions, HasRand, MaybeHasClientPerfMonitor},
 };
 #[cfg(feature = "introspection")]
-use crate::{monitors::{fuzzerlog_set_current_seed_name, fuzzerlog_changed_seed, fuzzerlog_previous_chances, fuzzerlog_reset_chances, fuzzerlog_increase_chances}};
+use crate::{monitors::{fuzzerlog_set_current_seed_name, fuzzerlog_changed_seed, fuzzerlog_previous_chances, fuzzerlog_reset_chances}};
 
 #[cfg_attr(
     any(not(feature = "serdeany_autoreg"), miri),
@@ -281,8 +281,8 @@ where
                         break;
                     }
 
-                    #[cfg(feature = "introspection")]
-                    unsafe { fuzzerlog_increase_chances(); };
+                    // #[cfg(feature = "introspection")]
+                    // unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }
@@ -294,16 +294,16 @@ where
                         break;
                     }
 
-                    #[cfg(feature = "introspection")]
-                    unsafe { fuzzerlog_increase_chances(); };
+                    // #[cfg(feature = "introspection")]
+                    // unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }
             (None, Some(iters)) => {
                 // perform n iterations
                 for _ in 1..=iters {
-                    #[cfg(feature = "introspection")]
-                    unsafe { fuzzerlog_increase_chances(); };
+                    // #[cfg(feature = "introspection")]
+                    // unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }
@@ -313,8 +313,8 @@ where
                     .iterations(state)?
                     .saturating_sub(self.execs_since_progress_start(state)? as usize);
                 for _ in 1..=iters {
-                    #[cfg(feature = "introspection")]
-                    unsafe { fuzzerlog_increase_chances(); };
+                    // #[cfg(feature = "introspection")]
+                    // unsafe { fuzzerlog_increase_chances(); };
                     self.perform_mutation(fuzzer, executor, state, manager, &input)?;
                 }
             }

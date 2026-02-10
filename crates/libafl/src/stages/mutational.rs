@@ -24,7 +24,7 @@ use crate::{
     state::{HasCorpus, HasCurrentTestcase, HasExecutions, HasRand, MaybeHasClientPerfMonitor},
 };
 #[cfg(feature = "introspection")]
-use crate::{monitors::{fuzzerlog_set_current_seed_name, fuzzerlog_changed_seed, fuzzerlog_previous_chances, fuzzerlog_reset_chances, fuzzerlog_set_splice_seed_name, fuzzerlog_reset_kept_reasons, fuzzerlog_reset_mutator_names, fuzzerlog_increase_chances}};
+use crate::{monitors::{fuzzerlog_set_current_seed_name, fuzzerlog_changed_seed, fuzzerlog_previous_chances}};
 
 // TODO multi mutators stage
 
@@ -270,14 +270,9 @@ where
         unsafe {
             // fuzzerlog_set_current_seed_name(testcase.filename().cloned().unwrap().as_ptr());
             let cstr = std::ffi::CString::new(testcase.filename().clone().unwrap()).unwrap();
-            let empty = std::ffi::CString::new("").unwrap();
-            fuzzerlog_set_splice_seed_name(empty.as_ptr());
             fuzzerlog_set_current_seed_name(cstr.as_ptr());
             if fuzzerlog_changed_seed() != 0 {
                 fuzzerlog_previous_chances();
-                fuzzerlog_reset_chances();
-                fuzzerlog_reset_kept_reasons();
-                fuzzerlog_reset_mutator_names();
             }
         };
 
@@ -298,8 +293,8 @@ where
             let (untransformed, post) = input.try_transform_into(state)?;
             let (_, corpus_id) =
                 fuzzer.evaluate_filtered(state, executor, manager, &untransformed)?;
-            #[cfg(feature = "introspection")]
-            unsafe { fuzzerlog_increase_chances(); };
+            // #[cfg(feature = "introspection")]
+            // unsafe { fuzzerlog_increase_chances(); };
             start_timer!(state);
             self.mutator_mut().post_exec(state, corpus_id)?;
             post.post_exec(state, corpus_id)?;

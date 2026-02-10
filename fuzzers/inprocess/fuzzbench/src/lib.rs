@@ -25,7 +25,7 @@ use libafl::{
     fuzzer::{Fuzzer, StdFuzzer},
     inputs::{BytesInput, HasTargetBytes},
     monitors::{
-        fuzzerlog_end, fuzzerlog_start, SimpleMonitor,
+        fuzzerlog_end, fuzzerlog_start, fuzzerlog_start_exec_target, fuzzerlog_end_exec_target, fuzzerlog_increase_chances, SimpleMonitor,
     },
     mutators::{
         HavocScheduledMutator, StdMOptMutator, Tokens, havoc_mutations,
@@ -343,8 +343,13 @@ fn fuzz(
         let target = input.target_bytes();
         let buf = target.as_slice();
         unsafe {
+            fuzzerlog_increase_chances();
+            fuzzerlog_start_exec_target();
+        };
+        unsafe {
             libfuzzer_test_one_input(buf);
         }
+        unsafe { fuzzerlog_end_exec_target(); };
         ExitKind::Ok
     };
 
