@@ -6,6 +6,29 @@ use core::{
     marker::PhantomData,
     ops::{Deref, DerefMut},
 };
+#[cfg(feature = "std")]
+use std::sync::OnceLock;
+
+#[cfg(feature = "std")]
+static IGNORE_HITCOUNT_NOVELTY: OnceLock<bool> = OnceLock::new();
+
+#[cfg(feature = "std")]
+fn should_ignore_hitcount_novelty() -> bool {
+    *IGNORE_HITCOUNT_NOVELTY.get_or_init(|| {
+        let enabled = std::env::var("LIBAFL_IGNORE_HITCOUNT_NOVELTY")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        if enabled {
+            println!("[LibAFL] LIBAFL_IGNORE_HITCOUNT_NOVELTY is set: only new edges will be considered novel, hitcount changes will be ignored.");
+        }
+        enabled
+    })
+}
+
+#[cfg(not(feature = "std"))]
+fn should_ignore_hitcount_novelty() -> bool {
+    false
+}
 
 #[cfg(all(feature = "simd", target_arch = "x86_64"))]
 use libafl_bolts::simd::vector::u8x16;
@@ -25,6 +48,8 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use super::simd::SimdMapFeedback;
 #[cfg(feature = "track_hit_feedbacks")]
 use crate::feedbacks::premature_last_result_err;
+#[cfg(feature = "introspection")]
+use crate::monitors::fuzzerlog_add_kept_reason;
 use crate::{
     Error, HasMetadata, HasNamedMetadata,
     corpus::Testcase,
@@ -534,7 +559,10 @@ where
         S: HasNamedMetadata,
         OT: MatchName,
     {
+        let ignore_hitcount = should_ignore_hitcount_novelty();
         let mut interesting = false;
+        let mut has_new_tuple = false; // New edge discovered
+        let mut has_new_count = false; // Hitcount bucket changed
         // TODO Replace with match_name_type when stable
         let observer = observers.get(&self.map_ref).unwrap().as_ref();
 
@@ -561,9 +589,23 @@ where
             {
                 let existing = unsafe { *history_map.get_unchecked(i) };
                 let reduced = R::reduce(existing, item);
-                if N::is_novel(existing, reduced) {
+
+                // Choose novelty logic based on environment variable
+                let mut is_novel = N::is_novel(existing, reduced);
+                
+                if ignore_hitcount {
+                    // Only consider novel when edge was uncovered (existing == initial) and now covered (reduced != initial)
+                    is_novel = existing == initial && is_novel
+                };
+
+                if is_novel {
                     interesting = true;
                     novelties.push(i);
+                    if existing == initial {
+                        has_new_tuple |= true;
+                    } else {
+                        has_new_count |= true;
+                    }
                 }
             }
         } else {
@@ -575,9 +617,32 @@ where
             {
                 let existing = unsafe { *history_map.get_unchecked(i) };
                 let reduced = R::reduce(existing, item);
-                if N::is_novel(existing, reduced) {
+
+                let mut is_novel = N::is_novel(existing, reduced);
+                if ignore_hitcount {
+                    is_novel = existing == initial && is_novel;
+                }
+
+                if is_novel {
                     interesting = true;
+                    if existing == initial {
+                        has_new_tuple = true;
+                    } else {
+                        has_new_count = true;
+                    }
                     break;
+                }
+            }
+        }
+
+        #[cfg(feature = "introspection")]
+        if interesting {
+            unsafe {
+                if has_new_tuple {
+                    fuzzerlog_add_kept_reason("cov-new-tuple\x00".as_ptr() as *const i8);
+                }
+                if has_new_count {
+                    fuzzerlog_add_kept_reason("cov-new-count\x00".as_ptr() as *const i8);
                 }
             }
         }

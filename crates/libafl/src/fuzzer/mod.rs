@@ -439,10 +439,6 @@ where
                     .append_metadata(state, manager, observers, &mut testcase)?;
                 let id = state.corpus_mut().add(testcase)?;
                 self.scheduler_mut().on_add(state, id)?;
-                #[cfg(feature = "introspection")]
-                unsafe {
-                    fuzzerlog_add_kept_reason("feedback\x00".as_ptr() as *const i8);
-                };
                 Ok(Some(id))
             }
             ExecuteInputResult::Solution => {
