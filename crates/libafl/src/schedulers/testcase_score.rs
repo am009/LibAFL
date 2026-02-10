@@ -4,6 +4,8 @@ use alloc::string::{String, ToString};
 use libafl_bolts::{HasLen, HasRefCnt};
 use num_traits::Zero;
 
+#[cfg(feature = "introspection")]
+use crate::monitors::fuzzerlog_conf;
 use crate::{
     Error, HasMetadata,
     corpus::{Corpus, SchedulerTestcaseMetadata, Testcase},
@@ -49,6 +51,11 @@ where
             let val = std::env::var("LIBAFL_IGNORE_LEN_PENALTY").is_ok();
             if val {
                 eprintln!("[LibAFL] LIBAFL_IGNORE_LEN_PENALTY set: disabling length penalty in seed scheduling");
+            } else {
+                #[cfg(feature = "introspection")]
+                unsafe {
+                    fuzzerlog_conf("prefer_shorter_seeds\x00".as_ptr() as *const i8);
+                }
             }
             val
         });
@@ -57,6 +64,11 @@ where
             let val = std::env::var("LIBAFL_IGNORE_TIME_PENALTY").is_ok();
             if val {
                 eprintln!("[LibAFL] LIBAFL_IGNORE_TIME_PENALTY set: disabling time penalty in seed scheduling");
+            } else {
+                #[cfg(feature = "introspection")]
+                unsafe {
+                    fuzzerlog_conf("prefer_faster_seeds\x00".as_ptr() as *const i8);
+                }
             }
             val
         });
@@ -325,6 +337,11 @@ where
             let val = std::env::var("LIBAFL_IGNORE_COVERAGE_WEIGHT").is_ok();
             if val {
                 eprintln!("[LibAFL] LIBAFL_IGNORE_COVERAGE_WEIGHT set: disabling coverage weight in seed scheduling");
+            } else {
+                #[cfg(feature = "introspection")]
+                unsafe {
+                    fuzzerlog_conf("prefer_higher_coverage_seeds\x00".as_ptr() as *const i8);
+                }
             }
             val
         });

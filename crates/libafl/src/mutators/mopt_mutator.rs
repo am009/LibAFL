@@ -21,7 +21,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::fuzzerlog_add_mutator_name;
+use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_conf};
 
 /// A Struct for managing MOpt-mutator parameters.
 ///
@@ -314,6 +314,18 @@ impl MOpt {
     /// This function is used to decide the operator that we want to apply next
     /// see <https://github.com/puppet-meteor/MOpt-AFL/blob/master/MOpt/afl-fuzz.c#L397>
     pub fn select_algorithm(&mut self) -> Result<MutationId, Error> {
+        // Log that MOpt scheduling is enabled (only once)
+        #[cfg(feature = "introspection")]
+        {
+            use std::sync::OnceLock;
+            static MOPT_LOGGED: OnceLock<()> = OnceLock::new();
+            MOPT_LOGGED.get_or_init(|| {
+                unsafe {
+                    fuzzerlog_conf("mutator_sched_mopt\x00".as_ptr() as *const i8);
+                }
+            });
+        }
+
         let mut res = 0;
         let mut sentry = 0;
 
