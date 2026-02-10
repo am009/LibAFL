@@ -1342,6 +1342,11 @@ where
 
         let other_size = {
             let mut other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
             other_testcase
                 .load_input(state.corpus())?
                 .mutator_bytes()
@@ -1453,6 +1458,11 @@ where
 
         let other_size = {
             let mut testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
             testcase.load_input(state.corpus())?.mutator_bytes().len()
         };
 
@@ -1574,6 +1584,11 @@ where
 
         let other_size = {
             let mut other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
             let other_input = other_testcase.load_input(state.corpus())?;
             let input_mapped = (self.input_mapper)(other_input).map_to_option_bytes();
             input_mapped.map_or(0, <Vec<u8>>::len)
@@ -1677,6 +1692,11 @@ where
 
         let other_size = {
             let mut other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
             let other_input = other_testcase.load_input(state.corpus())?;
             let input_mapped = (self.input_mapper)(other_input).map_to_option_bytes();
             input_mapped.map_or(0, <Vec<u8>>::len)

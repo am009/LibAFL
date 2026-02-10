@@ -23,7 +23,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::fuzzerlog_add_mutator_name;
+use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
 
 /// Set a code in the input as a random value
 #[derive(Debug, Default)]
@@ -405,6 +405,11 @@ where
         let other_size = {
             // new scope to make the borrow checker happy
             let mut other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
             other_testcase.load_input(state.corpus())?.codes().len()
         };
 
@@ -494,6 +499,11 @@ where
         let other_size = {
             // new scope to make the borrow checker happy
             let mut other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+            #[cfg(feature = "introspection")]
+            unsafe {
+                let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+                fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+            }
             other_testcase.load_input(state.corpus())?.codes().len()
         };
 

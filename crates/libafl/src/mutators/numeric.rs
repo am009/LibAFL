@@ -18,7 +18,7 @@ use crate::{
 };
 
 #[cfg(feature = "introspection")]
-use crate::monitors::fuzzerlog_add_mutator_name;
+use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
 
 /// All mutators for integer-like inputs
 pub type IntMutatorsType = tuple_list_type!(
@@ -462,6 +462,11 @@ where
         }
 
         let other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+        #[cfg(feature = "introspection")]
+        unsafe {
+            let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+            fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+        }
         *input = *other_testcase.input().as_ref().unwrap();
         #[cfg(feature = "introspection")]
         unsafe { fuzzerlog_add_mutator_name("Crossover\x00".as_ptr() as *const i8); };
@@ -513,6 +518,11 @@ where
         }
 
         let other_testcase = state.corpus().get_from_all(id)?.borrow_mut();
+        #[cfg(feature = "introspection")]
+        unsafe {
+            let cstr = std::ffi::CString::new(other_testcase.filename().clone().unwrap()).unwrap();
+            fuzzerlog_set_splice_seed_name(cstr.as_ptr());
+        }
         let other_input = other_testcase.input().as_ref().unwrap();
         let mapped_input = (self.input_mapper)(other_input).clone();
         *input = mapped_input;
