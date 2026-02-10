@@ -38,6 +38,9 @@ use crate::{
 #[cfg(feature = "introspection")]
 use crate::monitors::fuzzerlog_add_mutator_name;
 
+#[cfg(all(feature = "std", feature = "introspection"))]
+use crate::mutators::{is_dict_extra_disabled, is_cmplog_auto_dict_disabled};
+
 /// A state metadata holding a list of tokens
 #[expect(clippy::unsafe_derive_deserialize)]
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -314,6 +317,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_dict_extra_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let max_size = state.max_size();
         let tokens_len = {
             let Some(meta) = state.metadata_map().get::<Tokens>() else {
@@ -389,6 +396,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_dict_extra_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         let off = if let Some(nz) = NonZero::new(size) {
             state.rand_mut().below(nz)
@@ -456,6 +467,10 @@ where
 {
     #[expect(clippy::too_many_lines)]
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_cmplog_auto_dict_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         let Some(size) = NonZero::new(size) else {
             return Ok(MutationResult::Skipped);
@@ -665,6 +680,10 @@ where
 {
     #[expect(clippy::too_many_lines)]
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_cmplog_auto_dict_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let Some(size) = NonZero::new(input.mutator_bytes().len()) else {
             return Ok(MutationResult::Skipped);
         };
@@ -1350,6 +1369,10 @@ where
         input: &I,
         max_count: Option<usize>,
     ) -> Result<Vec<I>, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_cmplog_auto_dict_disabled() {
+            return Ok(vec![]);
+        }
         #[cfg(feature = "introspection")]
         unsafe { fuzzerlog_add_mutator_name("AFLppRedQueen\x00".as_ptr() as *const i8); };
         // TODO

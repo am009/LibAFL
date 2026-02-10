@@ -52,6 +52,53 @@ pub mod nautilus;
 use alloc::{borrow::Cow, boxed::Box, vec::Vec};
 
 use libafl_bolts::{HasLen, Named, tuples::IntoVec};
+
+/// Macro to generate mutator category disable check functions.
+/// Each function checks an environment variable once and caches the result.
+/// If disabled, prints a message on first check.
+#[cfg(all(feature = "std", feature = "introspection"))]
+macro_rules! define_mutator_disable_check {
+    ($fn_name:ident, $env_var:expr, $category:expr) => {
+        /// Check if this mutator category is disabled via environment variable.
+        /// Returns true if disabled, false otherwise.
+        /// Result is cached after first call.
+        #[inline]
+        pub fn $fn_name() -> bool {
+            use std::sync::atomic::{AtomicU8, Ordering};
+            // 0 = not checked, 1 = enabled, 2 = disabled
+            static STATE: AtomicU8 = AtomicU8::new(0);
+
+            let status = STATE.load(Ordering::Relaxed);
+            if status == 0 {
+                let is_disabled = std::env::var($env_var).is_ok();
+                STATE.store(if is_disabled { 2 } else { 1 }, Ordering::Relaxed);
+                if is_disabled {
+                    eprintln!("[LibAFL] {} mutators disabled via {}", $category, $env_var);
+                }
+                is_disabled
+            } else {
+                status == 2
+            }
+        }
+    };
+}
+
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_bitflip_disabled, "LIBAFL_DISABLE_BITFLIP", "Bitflip");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_arith_disabled, "LIBAFL_DISABLE_ARITH", "Arithmetic");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_interesting_disabled, "LIBAFL_DISABLE_INTERESTING", "Interesting");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_dict_extra_disabled, "LIBAFL_DISABLE_DICT_EXTRA", "Dict/Extra");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_cmplog_auto_dict_disabled, "LIBAFL_DISABLE_CMPLOG_AUTO_DICT", "CmpLog/AutoDict");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_random_bytes_disabled, "LIBAFL_DISABLE_RANDOM_BYTES", "RandomBytes");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_structural_bytes_disabled, "LIBAFL_DISABLE_STRUCTURAL_BYTES", "StructuralBytes");
+#[cfg(all(feature = "std", feature = "introspection"))]
+define_mutator_disable_check!(is_splice_disabled, "LIBAFL_DISABLE_SPLICE", "Splice");
 #[cfg(feature = "nautilus")]
 pub use nautilus::*;
 use tuple_list::NonEmptyTuple;

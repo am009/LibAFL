@@ -20,6 +20,11 @@ use crate::{
 #[cfg(feature = "introspection")]
 use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
 
+#[cfg(all(feature = "std", feature = "introspection"))]
+use crate::mutators::{
+    is_bitflip_disabled, is_arith_disabled, is_random_bytes_disabled, is_splice_disabled,
+};
+
 /// All mutators for integer-like inputs
 pub type IntMutatorsType = tuple_list_type!(
     BitFlipMutator,
@@ -271,6 +276,10 @@ where
     I: Numeric,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_bitflip_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let offset = state.rand_mut().choose(0..size_of::<I>()).unwrap();
         input.flip_bit_at(offset);
         #[cfg(feature = "introspection")]
@@ -302,6 +311,10 @@ where
     I: Numeric,
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         input.flip_all_bits();
         #[cfg(feature = "introspection")]
         unsafe { fuzzerlog_add_mutator_name("Negate\x00".as_ptr() as *const i8); };
@@ -332,6 +345,10 @@ where
     I: Numeric,
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         input.wrapping_inc();
         #[cfg(feature = "introspection")]
         unsafe { fuzzerlog_add_mutator_name("Inc\x00".as_ptr() as *const i8); };
@@ -362,6 +379,10 @@ where
     I: Numeric,
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         input.wrapping_dec();
         #[cfg(feature = "introspection")]
         unsafe { fuzzerlog_add_mutator_name("Dec\x00".as_ptr() as *const i8); };
@@ -392,6 +413,10 @@ where
     I: Numeric,
 {
     fn mutate(&mut self, _state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         input.twos_complement();
         #[cfg(feature = "introspection")]
         unsafe { fuzzerlog_add_mutator_name("TwosComplement\x00".as_ptr() as *const i8); };
@@ -423,6 +448,10 @@ where
     I: Numeric,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_random_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         // set to random data byte-wise since the RNGs don't work for all numeric types
         input.randomize(state.rand_mut());
         #[cfg(feature = "introspection")]
@@ -455,6 +484,10 @@ where
     I: Copy,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let id = random_corpus_id_with_disabled!(state.corpus(), state.rand_mut());
 
         if state.corpus().current().is_some_and(|cur| cur == id) {
@@ -511,6 +544,10 @@ where
     O: Clone,
 {
     fn mutate(&mut self, state: &mut S, input: &mut O) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let id = random_corpus_id_with_disabled!(state.corpus(), state.rand_mut());
 
         if state.corpus().current().is_some_and(|cur| cur == id) {

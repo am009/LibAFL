@@ -25,12 +25,21 @@ use crate::{
 #[cfg(feature = "introspection")]
 use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
 
+#[cfg(all(feature = "std", feature = "introspection"))]
+use crate::mutators::{
+    is_arith_disabled, is_random_bytes_disabled, is_structural_bytes_disabled, is_splice_disabled,
+};
+
 /// Set a code in the input as a random value
 #[derive(Debug, Default)]
 pub struct EncodedRandMutator;
 
 impl<S: HasRand> Mutator<EncodedInput, S> for EncodedRandMutator {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_random_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.codes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -72,6 +81,10 @@ pub struct EncodedIncMutator;
 
 impl<S: HasRand> Mutator<EncodedInput, S> for EncodedIncMutator {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.codes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -113,6 +126,10 @@ pub struct EncodedDecMutator;
 
 impl<S: HasRand> Mutator<EncodedInput, S> for EncodedDecMutator {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.codes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -154,6 +171,10 @@ pub struct EncodedAddMutator;
 
 impl<S: HasRand> Mutator<EncodedInput, S> for EncodedAddMutator {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.codes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -199,6 +220,10 @@ pub struct EncodedDeleteMutator;
 
 impl<S: HasRand> Mutator<EncodedInput, S> for EncodedDeleteMutator {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.codes().len();
         if size <= 2 {
             return Ok(MutationResult::Skipped);
@@ -255,6 +280,10 @@ where
     S: HasRand + HasMaxSize,
 {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let max_size = state.max_size();
         let size = input.codes().len();
         let Some(nz) = NonZero::new(size) else {
@@ -327,6 +356,10 @@ pub struct EncodedCopyMutator;
 
 impl<S: HasRand> Mutator<EncodedInput, S> for EncodedCopyMutator {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.codes().len();
         if size <= 1 {
             return Ok(MutationResult::Skipped);
@@ -388,6 +421,10 @@ where
     S: HasRand + HasCorpus<EncodedInput> + HasMaxSize,
 {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.codes().len();
 
         let id = random_corpus_id_with_disabled!(state.corpus(), state.rand_mut());
@@ -486,6 +523,10 @@ where
     S: HasRand + HasCorpus<EncodedInput>,
 {
     fn mutate(&mut self, state: &mut S, input: &mut EncodedInput) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.codes().len();
 
         let id = random_corpus_id_with_disabled!(state.corpus(), state.rand_mut());

@@ -26,6 +26,12 @@ use crate::{
 #[cfg(feature = "introspection")]
 use crate::monitors::{fuzzerlog_add_mutator_name, fuzzerlog_set_splice_seed_name};
 
+#[cfg(all(feature = "std", feature = "introspection"))]
+use crate::mutators::{
+    is_bitflip_disabled, is_arith_disabled, is_interesting_disabled,
+    is_random_bytes_disabled, is_structural_bytes_disabled, is_splice_disabled,
+};
+
 /// Mem move in the own vec
 #[inline]
 pub(crate) unsafe fn buffer_self_copy<T>(data: &mut [T], from: usize, to: usize, len: usize) {
@@ -135,6 +141,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_bitflip_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.mutator_bytes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -181,6 +191,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_bitflip_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.mutator_bytes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -225,6 +239,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.mutator_bytes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -270,6 +288,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.mutator_bytes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -315,6 +337,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_arith_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.mutator_bytes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -360,6 +386,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_random_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         if input.mutator_bytes().is_empty() {
             Ok(MutationResult::Skipped)
         } else {
@@ -415,6 +445,10 @@ macro_rules! add_mutator_impl {
                 input: &mut I,
 
             ) -> Result<MutationResult, Error> {
+                #[cfg(all(feature = "std", feature = "introspection"))]
+                if is_arith_disabled() {
+                    return Ok(MutationResult::Skipped);
+                }
                 if input.mutator_bytes().len() < size_of::<$size>() {
                     Ok(MutationResult::Skipped)
                 } else {
@@ -484,6 +518,10 @@ macro_rules! interesting_mutator_impl {
         {
             #[expect(clippy::cast_sign_loss)]
             fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+                #[cfg(all(feature = "std", feature = "introspection"))]
+                if is_interesting_disabled() {
+                    return Ok(MutationResult::Skipped);
+                }
                 if input.mutator_bytes().len() < size_of::<$size>() {
                     Ok(MutationResult::Skipped)
                 } else {
@@ -546,6 +584,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size <= 2 {
             return Ok(MutationResult::Skipped);
@@ -598,6 +640,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let max_size = state.max_size();
         let size = input.mutator_bytes().len();
         if size == 0 || size >= max_size {
@@ -659,6 +705,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let max_size = state.max_size();
         let size = input.mutator_bytes().len();
         if size == 0 || size >= max_size {
@@ -737,6 +787,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let max_size = state.max_size();
         let size = input.mutator_bytes().len();
         if size >= max_size {
@@ -810,6 +864,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size == 0 {
             return Ok(MutationResult::Skipped);
@@ -863,6 +921,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_random_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size == 0 {
             return Ok(MutationResult::Skipped);
@@ -916,6 +978,10 @@ where
     I: HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size <= 1 {
             return Ok(MutationResult::Skipped);
@@ -977,6 +1043,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size <= 1 || size >= state.max_size() {
             return Ok(MutationResult::Skipped);
@@ -1064,6 +1134,10 @@ where
     I: ResizableMutator<u8> + HasMutatorBytes,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_structural_bytes_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size <= 1 {
             return Ok(MutationResult::Skipped);
@@ -1322,6 +1396,10 @@ where
     S: HasCorpus<I> + HasRand + HasMaxSize,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         let Some(nonzero_size) = NonZero::new(size) else {
             return Ok(MutationResult::Skipped);
@@ -1443,6 +1521,10 @@ where
     S: HasCorpus<I> + HasRand,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size == 0 {
             return Ok(MutationResult::Skipped);
@@ -1567,6 +1649,10 @@ where
     S: HasCorpus<I1> + HasMaxSize + HasRand,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I2) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         let max_size = state.max_size();
         // TODO: fix bug if size is 0 (?)
@@ -1677,6 +1763,10 @@ where
     S: HasCorpus<I1> + HasMaxSize + HasRand,
 {
     fn mutate(&mut self, state: &mut S, input: &mut I2) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let size = input.mutator_bytes().len();
         if size == 0 {
             return Ok(MutationResult::Skipped);
@@ -1786,6 +1876,10 @@ where
 {
     #[expect(clippy::cast_sign_loss)]
     fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        #[cfg(all(feature = "std", feature = "introspection"))]
+        if is_splice_disabled() {
+            return Ok(MutationResult::Skipped);
+        }
         let id = random_corpus_id_with_disabled!(state.corpus(), state.rand_mut());
         // We don't want to use the testcase we're already using for splicing
         if let Some(cur) = state.corpus().current() {
