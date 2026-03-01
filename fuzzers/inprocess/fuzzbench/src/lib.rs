@@ -247,6 +247,7 @@ fn fuzz(
             // Nobody else uses the new stderror here.
             unsafe {
                 dup2(new_stderr, io::stderr().as_raw_fd())?;
+                dup2(new_stdout, io::stdout().as_raw_fd())?;
             }
         }
 
