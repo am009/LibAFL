@@ -41,3 +41,24 @@ uint8_t *__token_stop = &__stop_libafl_token;
 // #if defined(__ANDROID__) || defined(__HAIKU__)
 uint32_t                      __afl_prev_ctx;
 MAYBE_THREAD_LOCAL prev_loc_t __afl_acc_prev_loc;
+
+// Coverage-aware tokens bitmap
+#define MAX_COV_TOKEN_BBS 65536
+uint8_t  __libafl_cov_token_map_local[MAX_COV_TOKEN_BBS];
+uint8_t *__libafl_cov_token_map_ptr = __libafl_cov_token_map_local;
+
+// Coverage-aware tokens section boundary symbols
+#if defined(__linux__)
+extern EXT_VAR(__start_libafl_cov_token, uint8_t);
+extern EXT_VAR(__stop_libafl_cov_token, uint8_t);
+#elif defined(__APPLE__)
+extern uint8_t __start_libafl_cov_token __asm(
+    "section$start$__DATA$__libafl_covtok");
+extern uint8_t __stop_libafl_cov_token __asm(
+    "section$end$__DATA$__libafl_covtok");
+#endif
+
+#if defined(__linux__) || defined(__APPLE__)
+uint8_t *__cov_token_start = &__start_libafl_cov_token;
+uint8_t *__cov_token_stop = &__stop_libafl_cov_token;
+#endif

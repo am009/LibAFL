@@ -83,6 +83,8 @@ pub mod sync;
 pub mod time_tracker;
 pub mod tracing;
 pub mod tuneable;
+/// Coverage-aware tokens stage
+pub mod cov_aware_tokens;
 #[cfg(feature = "unicode")]
 pub mod unicode;
 #[cfg(feature = "std")]

@@ -6,6 +6,7 @@ use core::str;
     feature = "autotokens",
     feature = "coverage-accounting",
     feature = "cmplog-instructions",
+    feature = "coverage-aware-tokens",
     feature = "ctx",
     feature = "dump-cfg",
 ))]
@@ -31,6 +32,7 @@ const LLVM_VERSION_MIN: u32 = 15;
     feature = "autotokens",
     feature = "coverage-accounting",
     feature = "cmplog-instructions",
+    feature = "coverage-aware-tokens",
     feature = "ctx",
     feature = "dump-cfg",
 ))]
@@ -163,6 +165,7 @@ fn find_llvm_version() -> Option<i32> {
     feature = "autotokens",
     feature = "coverage-accounting",
     feature = "cmplog-instructions",
+    feature = "coverage-aware-tokens",
     feature = "ctx",
     feature = "dump-cfg",
 ))]
@@ -546,6 +549,18 @@ pub const LIBAFL_CC_LLVM_VERSION: Option<usize> = None;
         "dump-cfg-pass.cc",
         None,
         false,
+    );
+
+    #[cfg(feature = "coverage-aware-tokens")]
+    build_pass(
+        bindir_path,
+        out_dir,
+        &cxxflags,
+        &ldflags,
+        src_dir,
+        "coverage-aware-tokens-pass.cc",
+        None,
+        true,
     );
 
     cc::Build::new()

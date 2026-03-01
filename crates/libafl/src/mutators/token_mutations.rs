@@ -2161,3 +2161,186 @@ token2="B"
         );
     }
 }
+
+/// Coverage-aware tokens metadata: contains only tokens from code paths
+/// that have been reached during fuzzing.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct CoverageAwareTokens(Tokens);
+
+libafl_bolts::impl_serdeany!(CoverageAwareTokens);
+
+impl CoverageAwareTokens {
+    /// Create a new empty `CoverageAwareTokens`
+    #[must_use]
+    pub fn new() -> Self {
+        Self(Tokens::new())
+    }
+
+    /// Add a single token, returning false if it was already present
+    #[expect(clippy::ptr_arg)]
+    pub fn add_token(&mut self, token: &Vec<u8>) -> bool {
+        self.0.add_token(token)
+    }
+
+    /// Get the token list
+    #[must_use]
+    pub fn tokens(&self) -> &[Vec<u8>] {
+        self.0.tokens()
+    }
+
+    /// Check if empty
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Get the number of tokens
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Add tokens from a file (for user-provided dictionaries)
+    #[cfg(feature = "std")]
+    pub fn add_from_file<P>(&mut self, file: P) -> Result<&mut Self, Error>
+    where
+        P: AsRef<Path>,
+    {
+        self.0.add_from_file(file)?;
+        Ok(self)
+    }
+}
+
+/// Inserts a random coverage-aware token at a random position in the `Input`.
+#[derive(Debug, Default)]
+pub struct CovTokenInsert;
+
+impl<I, S> Mutator<I, S> for CovTokenInsert
+where
+    S: HasMetadata + HasRand + HasMaxSize,
+    I: ResizableMutator<u8> + HasMutatorBytes,
+{
+    fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        let max_size = state.max_size();
+        let tokens_len = {
+            let Some(meta) = state.metadata_map().get::<CoverageAwareTokens>() else {
+                return Ok(MutationResult::Skipped);
+            };
+            if let Some(tokens_len) = NonZero::new(meta.tokens().len()) {
+                tokens_len
+            } else {
+                return Ok(MutationResult::Skipped);
+            }
+        };
+        let token_idx = state.rand_mut().below(tokens_len);
+
+        let size = input.mutator_bytes().len();
+        let off = state
+            .rand_mut()
+            .below(unsafe { NonZero::new(size.saturating_add(1)).unwrap_unchecked() });
+
+        let meta = state.metadata_map().get::<CoverageAwareTokens>().unwrap();
+        let token = &meta.tokens()[token_idx];
+        let mut len = token.len();
+
+        if size + len > max_size {
+            if max_size > size {
+                len = max_size - size;
+            } else {
+                return Ok(MutationResult::Skipped);
+            }
+        }
+
+        input.resize(size + len, 0);
+        unsafe {
+            buffer_self_copy(input.mutator_bytes_mut(), off, off + len, size - off);
+            buffer_copy(input.mutator_bytes_mut(), token, 0, off, len);
+        }
+
+        Ok(MutationResult::Mutated)
+    }
+
+    #[inline]
+    fn post_exec(&mut self, _state: &mut S, _new_corpus_id: Option<CorpusId>) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+impl Named for CovTokenInsert {
+    fn name(&self) -> &Cow<'static, str> {
+        static NAME: Cow<'static, str> = Cow::Borrowed("CovTokenInsert");
+        &NAME
+    }
+}
+
+impl CovTokenInsert {
+    /// Create a `CovTokenInsert` `Mutation`.
+    #[must_use]
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+/// Replaces a random part of the input with a coverage-aware token.
+#[derive(Debug, Default)]
+pub struct CovTokenReplace;
+
+impl<I, S> Mutator<I, S> for CovTokenReplace
+where
+    S: HasMetadata + HasRand + HasMaxSize,
+    I: ResizableMutator<u8> + HasMutatorBytes,
+{
+    fn mutate(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error> {
+        let size = input.mutator_bytes().len();
+        let off = if let Some(nz) = NonZero::new(size) {
+            state.rand_mut().below(nz)
+        } else {
+            return Ok(MutationResult::Skipped);
+        };
+
+        let tokens_len = {
+            let Some(meta) = state.metadata_map().get::<CoverageAwareTokens>() else {
+                return Ok(MutationResult::Skipped);
+            };
+            if let Some(tokens_len) = NonZero::new(meta.tokens().len()) {
+                tokens_len
+            } else {
+                return Ok(MutationResult::Skipped);
+            }
+        };
+        let token_idx = state.rand_mut().below(tokens_len);
+
+        let meta = state.metadata_map().get::<CoverageAwareTokens>().unwrap();
+        let token = &meta.tokens()[token_idx];
+        let mut len = token.len();
+        if off + len > size {
+            len = size - off;
+        }
+
+        unsafe {
+            buffer_copy(input.mutator_bytes_mut(), token, 0, off, len);
+        }
+
+        Ok(MutationResult::Mutated)
+    }
+
+    #[inline]
+    fn post_exec(&mut self, _state: &mut S, _new_corpus_id: Option<CorpusId>) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+impl Named for CovTokenReplace {
+    fn name(&self) -> &Cow<'static, str> {
+        static NAME: Cow<'static, str> = Cow::Borrowed("CovTokenReplace");
+        &NAME
+    }
+}
+
+impl CovTokenReplace {
+    /// Creates a new `CovTokenReplace` struct.
+    #[must_use]
+    pub fn new() -> Self {
+        Self
+    }
+}

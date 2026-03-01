@@ -20,7 +20,7 @@ use crate::{
     corpus::{Corpus, CorpusId},
     mutators::{
         MutationResult, Mutator, MutatorsTuple,
-        token_mutations::{TokenInsert, TokenReplace},
+        token_mutations::{TokenInsert, TokenReplace, CovTokenInsert, CovTokenReplace},
     },
     state::{HasCorpus, HasRand},
 };
@@ -277,6 +277,12 @@ where
 #[must_use]
 pub fn tokens_mutations() -> tuple_list_type!(TokenInsert, TokenReplace) {
     tuple_list!(TokenInsert::new(), TokenReplace::new())
+}
+
+/// Get the mutations that use the CoverageAwareTokens metadata
+#[must_use]
+pub fn cov_tokens_mutations() -> tuple_list_type!(CovTokenInsert, CovTokenReplace) {
+    tuple_list!(CovTokenInsert::new(), CovTokenReplace::new())
 }
 
 /// A [`Mutator`] that wraps a [`ScheduledMutator`] and logs the names of the scheduled mutations

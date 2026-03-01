@@ -27,7 +27,10 @@ pub fn main() {
         let mut cc = ClangWrapper::new();
 
         #[cfg(any(target_os = "linux", target_vendor = "apple"))]
-        cc.add_pass(LLVMPasses::AutoTokens);
+        {
+            cc.add_pass(LLVMPasses::AutoTokens);
+            cc.add_pass(LLVMPasses::CoverageAwareTokens);
+        }
 
         if let Some(code) = cc
             .cpp(is_cpp)

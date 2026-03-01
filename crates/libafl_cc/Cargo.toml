@@ -27,6 +27,7 @@ default = [
   "autotokens",
   "coverage-accounting",
   "cmplog-instructions",
+  "coverage-aware-tokens",
   "ctx",
   "dump-cfg",
 ]
@@ -37,6 +38,7 @@ cmplog-routines = []
 autotokens = []
 coverage-accounting = []
 cmplog-instructions = []
+coverage-aware-tokens = []
 ctx = []
 dump-cfg = []
 

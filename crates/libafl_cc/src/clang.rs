@@ -28,6 +28,8 @@ pub enum LLVMPasses {
     CmpLogRtn,
     /// The Autotoken pass
     AutoTokens,
+    /// The Coverage-Aware Tokens pass
+    CoverageAwareTokens,
     /// The Coverage Accouting (BB metric) pass
     CoverageAccounting,
     /// The dump cfg pass
@@ -51,6 +53,8 @@ impl LLVMPasses {
             LLVMPasses::AutoTokens => {
                 PathBuf::from(env!("OUT_DIR")).join(format!("autotokens-pass.{}", dll_extension()))
             }
+            LLVMPasses::CoverageAwareTokens => PathBuf::from(env!("OUT_DIR"))
+                .join(format!("coverage-aware-tokens-pass.{}", dll_extension())),
             LLVMPasses::CoverageAccounting => PathBuf::from(env!("OUT_DIR"))
                 .join(format!("coverage-accounting-pass.{}", dll_extension())),
             LLVMPasses::DumpCfg => {

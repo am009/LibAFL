@@ -26,8 +26,8 @@ use libafl::{
     inputs::{BytesInput, HasTargetBytes},
     monitors::SimpleMonitor,
     mutators::{
-        HavocScheduledMutator, StdMOptMutator, Tokens, havoc_mutations,
-        token_mutations::I2SRandReplace, tokens_mutations,
+        CoverageAwareTokens, HavocScheduledMutator, StdMOptMutator, Tokens, havoc_mutations,
+        token_mutations::I2SRandReplace, tokens_mutations, cov_tokens_mutations,
     },
     observers::{CanTrack, HitcountsMapObserver, TimeObserver},
     schedulers::{
@@ -35,6 +35,7 @@ use libafl::{
     },
     stages::{
         ShadowTracingStage, StdMutationalStage, calibrate::CalibrationStage,
+        cov_aware_tokens::CoverageAwareTokensStage,
         power::StdPowerMutationalStage,
     },
     state::{HasCorpus, StdState},
@@ -48,11 +49,11 @@ use libafl_bolts::{
     shmem::{ShMemProvider, StdShMemProvider},
     tuples::{Merge, tuple_list},
 };
-#[cfg(any(target_os = "linux", target_vendor = "apple"))]
-use libafl_targets::autotokens;
 use libafl_targets::{
     CmpLogObserver, libfuzzer_initialize, libfuzzer_test_one_input, std_edges_map_observer,
 };
+#[cfg(any(target_os = "linux", target_vendor = "apple"))]
+use libafl_targets::{autotokens, cov_aware_tokens};
 
 /// The fuzzer main (as `no_mangle` C function)
 #[unsafe(no_mangle)]
@@ -96,6 +97,18 @@ pub extern "C" fn libafl_main() {
                 .long("timeout")
                 .help("Timeout for each individual execution, in milliseconds")
                 .default_value("1200"),
+        )
+        .arg(
+            Arg::new("no_autotokens")
+                .long("no-autotokens")
+                .help("Disable loading tokens from the autotokens ELF section")
+                .action(clap::ArgAction::SetTrue),
+        )
+        .arg(
+            Arg::new("no_cov_tokens")
+                .long("no-cov-tokens")
+                .help("Disable coverage-aware tokens (per-BB token discovery)")
+                .action(clap::ArgAction::SetTrue),
         )
         .arg(Arg::new("remaining"))
         .try_get_matches()
@@ -165,8 +178,20 @@ pub extern "C" fn libafl_main() {
             .expect("Could not parse timeout in milliseconds"),
     );
 
-    fuzz(out_dir, crashes, &in_dir, tokens, &logfile, timeout)
-        .expect("An error occurred while fuzzing");
+    let use_autotokens = !res.get_flag("no_autotokens");
+    let use_cov_tokens = !res.get_flag("no_cov_tokens");
+
+    fuzz(
+        out_dir,
+        crashes,
+        &in_dir,
+        tokens,
+        &logfile,
+        timeout,
+        use_autotokens,
+        use_cov_tokens,
+    )
+    .expect("An error occurred while fuzzing");
 }
 
 fn run_testcases(filenames: &[&str]) {
@@ -203,6 +228,8 @@ fn fuzz(
     tokenfile: Option<PathBuf>,
     logfile: &PathBuf,
     timeout: Duration,
+    use_autotokens: bool,
+    use_cov_tokens: bool,
 ) -> Result<(), Error> {
     let log = RefCell::new(OpenOptions::new().append(true).create(true).open(logfile)?);
 
@@ -316,10 +343,15 @@ fn fuzz(
         I2SRandReplace::new()
     )));
 
-    // Setup a MOPT mutator
+    // Setup a MOPT mutator with both token mutation types.
+    // tokens_mutations() reads from Tokens metadata (autotokens + dict file).
+    // cov_tokens_mutations() reads from CoverageAwareTokens metadata.
+    // Each returns Skipped if its metadata is absent, so they are safe to always include.
     let mutator = StdMOptMutator::new(
         &mut state,
-        havoc_mutations().merge(tokens_mutations()),
+        havoc_mutations()
+            .merge(tokens_mutations())
+            .merge(cov_tokens_mutations()),
         7,
         5,
     )?;
@@ -365,22 +397,69 @@ fn fuzz(
     // Setup a tracing stage in which we log comparisons
     let tracing = ShadowTracingStage::new();
 
-    // The order of the stages matter!
-    let mut stages = tuple_list!(calibration, tracing, i2s, power);
-
-    // Read tokens
-    if state.metadata_map().get::<Tokens>().is_none() {
-        let mut toks = Tokens::default();
-        if let Some(tokenfile) = tokenfile {
-            toks.add_from_file(tokenfile)?;
-        }
+    // Coverage-aware tokens stage: scans bitmap and adds tokens from newly reached BBs.
+    // If disabled (--no-cov-tokens), the stage is a no-op (total_bbs == 0).
+    let cov_tokens_stage = {
         #[cfg(any(target_os = "linux", target_vendor = "apple"))]
         {
-            toks += autotokens()?;
+            if use_cov_tokens {
+                let parsed = cov_aware_tokens::parse_cov_token_section()?;
+                let bitmap_ptr = unsafe { cov_aware_tokens::__libafl_cov_token_map_ptr };
+                println!(
+                    "CoverageAwareTokens: enabled, {} BBs with tokens",
+                    parsed.total_bbs
+                );
+                CoverageAwareTokensStage::new(parsed.bb_tokens, parsed.total_bbs, bitmap_ptr)
+            } else {
+                println!("CoverageAwareTokens: disabled");
+                CoverageAwareTokensStage::new(vec![], 0, core::ptr::null_mut())
+            }
         }
+        #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+        {
+            let _ = use_cov_tokens;
+            CoverageAwareTokensStage::new(vec![], 0, core::ptr::null_mut())
+        }
+    };
 
+    // The order of the stages matter!
+    let mut stages = tuple_list!(calibration, cov_tokens_stage, tracing, i2s, power);
+
+    // Load Tokens metadata (for autotokens + dict file).
+    // Tokens metadata is used by tokens_mutations() (TokenInsert / TokenReplace).
+    if state.metadata_map().get::<Tokens>().is_none() {
+        let mut toks = Tokens::default();
+        if let Some(ref tokenfile) = tokenfile {
+            toks.add_from_file(tokenfile)?;
+            println!("Loaded dict file: {:?}", tokenfile);
+        }
+        #[cfg(any(target_os = "linux", target_vendor = "apple"))]
+        if use_autotokens {
+            toks += autotokens()?;
+            println!("AutoTokens: enabled, {} tokens loaded", toks.len());
+        } else {
+            println!("AutoTokens: disabled");
+        }
         if !toks.is_empty() {
             state.add_metadata(toks);
+        }
+    }
+
+    // Initialize CoverageAwareTokens metadata (for cov_tokens_mutations).
+    // If cov_tokens is disabled, we still create the metadata if a dict file
+    // was provided, so the dict tokens are available to CovTokenInsert/CovTokenReplace too.
+    if state
+        .metadata_map()
+        .get::<CoverageAwareTokens>()
+        .is_none()
+    {
+        if use_cov_tokens {
+            let mut cov_toks = CoverageAwareTokens::default();
+            // Also seed coverage-aware dict with user-provided dict file
+            if let Some(ref tokenfile) = tokenfile {
+                cov_toks.add_from_file(tokenfile)?;
+            }
+            state.add_metadata(cov_toks);
         }
     }
 

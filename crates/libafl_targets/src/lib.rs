@@ -106,6 +106,10 @@ pub mod coverage;
 #[cfg(feature = "coverage")]
 pub use coverage::*;
 
+/// Coverage-aware tokens runtime: parses per-BB token mappings and scans bitmap
+#[cfg(all(feature = "coverage", any(target_os = "linux", target_vendor = "apple")))]
+pub mod cov_aware_tokens;
+
 pub mod value_profile;
 pub use value_profile::*;
 
