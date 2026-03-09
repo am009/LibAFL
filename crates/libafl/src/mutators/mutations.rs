@@ -471,7 +471,7 @@ macro_rules! add_mutator_impl {
                     let new_bytes = &mut input.mutator_bytes_mut()[index..index + size_of::<$size>()];
                     new_bytes.copy_from_slice(&new_val.to_ne_bytes());
                     #[cfg(feature = "introspection")]
-                    unsafe { fuzzerlog_add_mutator_name("$name\x00".as_ptr() as *const i8); };
+                    unsafe { fuzzerlog_add_mutator_name(concat!(stringify!($name), "\x00").as_ptr() as *const i8); };
                     Ok(MutationResult::Mutated)
                 }
             }
@@ -539,7 +539,7 @@ macro_rules! interesting_mutator_impl {
                     };
                     bytes[idx..idx + size_of::<$size>()].copy_from_slice(&new_bytes);
                     #[cfg(feature = "introspection")]
-                    unsafe { fuzzerlog_add_mutator_name("$name\x00".as_ptr() as *const i8); };
+                    unsafe { fuzzerlog_add_mutator_name(concat!(stringify!($name), "\x00").as_ptr() as *const i8); };
                     Ok(MutationResult::Mutated)
                 }
             }
