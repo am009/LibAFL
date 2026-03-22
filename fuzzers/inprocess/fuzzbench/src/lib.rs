@@ -18,6 +18,7 @@ use clap::{Arg, Command};
 use libafl::{
     Error, HasMetadata,
     corpus::{Corpus, InMemoryOnDiskCorpus, OnDiskCorpus},
+    dynconf::{DynConfStage, dynconf_init_from_env, dynconf_maybe_enable},
     events::SimpleRestartingEventManager,
     executors::{ExitKind, ShadowExecutor, inprocess::InProcessExecutor},
     feedback_or,
@@ -71,6 +72,7 @@ pub extern "C" fn libafl_main() {
         fuzzerlog_start();
         nix::libc::atexit(run_at_end);
     };
+    dynconf_init_from_env();
     // Registry the metadata types used in this fuzzer
     // Needed only on no_std
     // unsafe { RegistryBuilder::register::<Tokens>(); }
@@ -316,6 +318,8 @@ fn fuzz(
         .unwrap()
     });
 
+    dynconf_maybe_enable(&mut state);
+
     println!("Let's fuzz :)");
 
     // The actual target run starts here.
@@ -419,7 +423,8 @@ fn fuzz(
             StdPowerMutationalStage::new(mutator);
 
         // The order of the stages matter!
-        let mut stages = tuple_list!(calibration, tracing, i2s, power);
+        let dynconf_stage = DynConfStage::new();
+        let mut stages = tuple_list!(dynconf_stage, calibration, tracing, i2s, power);
 
         fuzzer.fuzz_loop(&mut stages, &mut executor, &mut state, &mut mgr)?;
     } else {
@@ -440,7 +445,8 @@ fn fuzz(
             StdPowerMutationalStage::new(mutator);
 
         // The order of the stages matter!
-        let mut stages = tuple_list!(calibration, tracing, i2s, power);
+        let dynconf_stage = DynConfStage::new();
+        let mut stages = tuple_list!(dynconf_stage, calibration, tracing, i2s, power);
 
         fuzzer.fuzz_loop(&mut stages, &mut executor, &mut state, &mut mgr)?;
     }

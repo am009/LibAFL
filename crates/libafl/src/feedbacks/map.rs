@@ -7,23 +7,7 @@ use core::{
     ops::{Deref, DerefMut},
 };
 #[cfg(feature = "std")]
-use std::sync::OnceLock;
-
-#[cfg(feature = "std")]
-static IGNORE_HITCOUNT_NOVELTY: OnceLock<bool> = OnceLock::new();
-
-#[cfg(feature = "std")]
-fn should_ignore_hitcount_novelty() -> bool {
-    *IGNORE_HITCOUNT_NOVELTY.get_or_init(|| {
-        let enabled = std::env::var("LIBAFL_IGNORE_HITCOUNT_NOVELTY")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
-        if enabled {
-            println!("[LibAFL] LIBAFL_IGNORE_HITCOUNT_NOVELTY is set: only new edges will be considered novel, hitcount changes will be ignored.");
-        }
-        enabled
-    })
-}
+use crate::dynconf::should_ignore_hitcount_novelty;
 
 #[cfg(not(feature = "std"))]
 fn should_ignore_hitcount_novelty() -> bool {

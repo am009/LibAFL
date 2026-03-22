@@ -63,6 +63,8 @@ pub use libafl_derive::*;
 pub mod common;
 pub use common::*;
 pub mod corpus;
+#[cfg(feature = "std")]
+pub mod dynconf;
 pub mod events;
 pub mod executors;
 pub mod feedbacks;

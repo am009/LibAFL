@@ -4,8 +4,6 @@ use alloc::string::{String, ToString};
 use libafl_bolts::{HasLen, HasRefCnt};
 use num_traits::Zero;
 
-#[cfg(feature = "introspection")]
-use crate::monitors::fuzzerlog_conf;
 use crate::{
     Error, HasMetadata,
     corpus::{Corpus, SchedulerTestcaseMetadata, Testcase},
@@ -41,37 +39,8 @@ where
 {
     #[expect(clippy::cast_precision_loss)]
     fn compute(state: &S, entry: &mut Testcase<I>) -> Result<f64, Error> {
-        use std::sync::OnceLock;
-
-        // Use static variables to cache environment variable check results, avoiding repeated getenv calls
-        static IGNORE_LEN: OnceLock<bool> = OnceLock::new();
-        static IGNORE_TIME: OnceLock<bool> = OnceLock::new();
-
-        let ignore_len = *IGNORE_LEN.get_or_init(|| {
-            let val = std::env::var("LIBAFL_IGNORE_LEN_PENALTY").is_ok();
-            if val {
-                eprintln!("[LibAFL] LIBAFL_IGNORE_LEN_PENALTY set: disabling length penalty in seed scheduling");
-            } else {
-                #[cfg(feature = "introspection")]
-                unsafe {
-                    fuzzerlog_conf("prefer_shorter_seeds\x00".as_ptr() as *const i8);
-                }
-            }
-            val
-        });
-
-        let ignore_time = *IGNORE_TIME.get_or_init(|| {
-            let val = std::env::var("LIBAFL_IGNORE_TIME_PENALTY").is_ok();
-            if val {
-                eprintln!("[LibAFL] LIBAFL_IGNORE_TIME_PENALTY set: disabling time penalty in seed scheduling");
-            } else {
-                #[cfg(feature = "introspection")]
-                unsafe {
-                    fuzzerlog_conf("prefer_faster_seeds\x00".as_ptr() as *const i8);
-                }
-            }
-            val
-        });
+        let ignore_len = crate::dynconf::should_ignore_len_penalty();
+        let ignore_time = crate::dynconf::should_ignore_time_penalty();
 
         // Original logic: execution_time_ms * input_length
         // When disabled: set corresponding factor to 1.0, which doesn't affect the penalty value
@@ -322,29 +291,8 @@ where
     /// Compute the `weight` used in weighted corpus entry selection algo
     #[expect(clippy::cast_precision_loss)]
     fn compute(state: &S, entry: &mut Testcase<I>) -> Result<f64, Error> {
-        use std::sync::OnceLock;
-
-        // Use static variables to cache environment variable check results
-        static IGNORE_TIME_WEIGHT: OnceLock<bool> = OnceLock::new();
-        static IGNORE_COVERAGE: OnceLock<bool> = OnceLock::new();
-
-        let ignore_time = *IGNORE_TIME_WEIGHT.get_or_init(|| {
-            // Note: print message is handled in LenTimeMulTestcasePenalty, no duplicate print here
-            std::env::var("LIBAFL_IGNORE_TIME_PENALTY").is_ok()
-        });
-
-        let ignore_coverage = *IGNORE_COVERAGE.get_or_init(|| {
-            let val = std::env::var("LIBAFL_IGNORE_COVERAGE_WEIGHT").is_ok();
-            if val {
-                eprintln!("[LibAFL] LIBAFL_IGNORE_COVERAGE_WEIGHT set: disabling coverage weight in seed scheduling");
-            } else {
-                #[cfg(feature = "introspection")]
-                unsafe {
-                    fuzzerlog_conf("prefer_higher_coverage_seeds\x00".as_ptr() as *const i8);
-                }
-            }
-            val
-        });
+        let ignore_time = crate::dynconf::should_ignore_time_penalty();
+        let ignore_coverage = crate::dynconf::should_ignore_coverage_weight();
 
         let mut weight = 1.0;
         let psmeta = state.metadata::<SchedulerMetadata>()?;
