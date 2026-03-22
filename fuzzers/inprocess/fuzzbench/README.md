@@ -3,6 +3,7 @@
 ```
 export FUZZERLOGLIB=/sn640/fuzzerlog/fuzzer-log-lib/libfuzzerlog.so
 cargo make
+jsut test
 ```
 
 This folder contains an example fuzzer tailored for fuzzbench.

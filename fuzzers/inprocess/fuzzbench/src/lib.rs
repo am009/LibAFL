@@ -18,7 +18,7 @@ use clap::{Arg, Command};
 use libafl::{
     Error, HasMetadata,
     corpus::{Corpus, InMemoryOnDiskCorpus, OnDiskCorpus},
-    dynconf::{DynConfStage, dynconf_init_from_env, dynconf_maybe_enable},
+    dynconf::{DynConfStage, dynconf_init_from_env, dynconf_maybe_enable, dynconf_set_output_fd},
     events::SimpleRestartingEventManager,
     executors::{ExitKind, ShadowExecutor, inprocess::InProcessExecutor},
     feedback_or,
@@ -229,6 +229,9 @@ fn fuzz(
         // # Safety
         // stdout and stderr should still be open at this point in time.
         let (new_stdout, new_stderr) = unsafe { dup_and_mute_outputs()? };
+
+        // Share the saved stdout fd with DynConf so its logs survive muting
+        dynconf_set_output_fd(new_stdout);
 
         // If we are debugging, re-enable target stderror.
         if std::env::var("LIBAFL_FUZZBENCH_DEBUG").is_ok() {

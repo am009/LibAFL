@@ -5,7 +5,7 @@
 //! best config and ~10% exploring a random flag flip, adopting changes that improve
 //! corpus growth rate.
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +13,41 @@ use crate::corpus::Corpus;
 use crate::stages::{Restartable, Stage};
 #[cfg(feature = "introspection")]
 use crate::monitors::fuzzerlog_conf;
+
+// ---------------------------------------------------------------------------
+// Output fd for log messages
+// ---------------------------------------------------------------------------
+
+/// File descriptor for DynConf log output. Default -1 (use stderr).
+/// Set via `dynconf_set_output_fd()` to redirect logs to a saved fd
+/// (e.g. before stdout/stderr are muted in fuzzbench).
+static DYNCONF_OUTPUT_FD: AtomicI32 = AtomicI32::new(-1);
+
+/// Set the output fd for DynConf log messages.
+/// Call this after `dup_and_mute_outputs()` with the saved stdout fd.
+pub fn dynconf_set_output_fd(fd: i32) {
+    DYNCONF_OUTPUT_FD.store(fd, Ordering::Relaxed);
+}
+
+/// Write a log line to the configured output fd, or stderr if not set.
+#[macro_export]
+macro_rules! dynconf_log {
+    ($($arg:tt)*) => {{
+        use core::sync::atomic::Ordering;
+        let fd = $crate::dynconf::DYNCONF_OUTPUT_FD.load(Ordering::Relaxed);
+        if fd >= 0 {
+            use std::io::Write;
+            let msg = format!($($arg)*);
+            // Safety: fd is a valid open file descriptor set by the caller.
+            let mut f: std::fs::File = unsafe { std::os::unix::io::FromRawFd::from_raw_fd(fd) };
+            let _ = writeln!(f, "{}", msg);
+            // Don't close the fd on drop
+            std::mem::forget(f);
+        } else {
+            eprintln!($($arg)*);
+        }
+    }};
+}
 
 // ---------------------------------------------------------------------------
 // Global AtomicBool flags (replace OnceLock)
@@ -140,13 +175,13 @@ pub fn dynconf_init_from_env() {
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
     if hitcount {
-        eprintln!("[LibAFL] LIBAFL_IGNORE_HITCOUNT_NOVELTY is set: only new edges will be considered novel, hitcount changes will be ignored.");
+        dynconf_log!("[LibAFL] LIBAFL_IGNORE_HITCOUNT_NOVELTY is set: only new edges will be considered novel, hitcount changes will be ignored.");
     }
     DYNCONF_IGNORE_HITCOUNT_NOVELTY.store(hitcount, Ordering::Relaxed);
 
     let len_pen = std::env::var("LIBAFL_IGNORE_LEN_PENALTY").is_ok();
     if len_pen {
-        eprintln!("[LibAFL] LIBAFL_IGNORE_LEN_PENALTY set: disabling length penalty in seed scheduling");
+        dynconf_log!("[LibAFL] LIBAFL_IGNORE_LEN_PENALTY set: disabling length penalty in seed scheduling");
     } else {
         #[cfg(feature = "introspection")]
         unsafe {
@@ -157,7 +192,7 @@ pub fn dynconf_init_from_env() {
 
     let time_pen = std::env::var("LIBAFL_IGNORE_TIME_PENALTY").is_ok();
     if time_pen {
-        eprintln!("[LibAFL] LIBAFL_IGNORE_TIME_PENALTY set: disabling time penalty in seed scheduling");
+        dynconf_log!("[LibAFL] LIBAFL_IGNORE_TIME_PENALTY set: disabling time penalty in seed scheduling");
     } else {
         #[cfg(feature = "introspection")]
         unsafe {
@@ -168,7 +203,7 @@ pub fn dynconf_init_from_env() {
 
     let cov_weight = std::env::var("LIBAFL_IGNORE_COVERAGE_WEIGHT").is_ok();
     if cov_weight {
-        eprintln!("[LibAFL] LIBAFL_IGNORE_COVERAGE_WEIGHT set: disabling coverage weight in seed scheduling");
+        dynconf_log!("[LibAFL] LIBAFL_IGNORE_COVERAGE_WEIGHT set: disabling coverage weight in seed scheduling");
     } else {
         #[cfg(feature = "introspection")]
         unsafe {
@@ -285,11 +320,11 @@ pub fn dynconf_maybe_enable<S: crate::HasMetadata>(state: &mut S) {
     {
         meta.enabled = true;
         meta.snapshot_config();
-        eprintln!(
+        dynconf_log!(
             "[DynConf] Enabled with cycle={} (exploit={}, explore={})",
             meta.cycle_total, meta.exploit_window, meta.explore_window
         );
-        eprintln!(
+        dynconf_log!(
             "[DynConf] Initial config: hitcount={}, len={}, time={}, coverage={}",
             meta.current_config[0],
             meta.current_config[1],
@@ -372,7 +407,7 @@ where
                 let new_value = !old_value;
                 flag.set(new_value);
 
-                eprintln!(
+                dynconf_log!(
                     "[DynConf] EXPLOIT->EXPLORE: baseline_rate={:.2e}, flipping {} from {} to {} (execs={})",
                     baseline_rate, flag.name(), old_value, new_value, current_execs
                 );
@@ -409,7 +444,7 @@ where
 
                 if adopt {
                     // Keep the new value
-                    eprintln!(
+                    dynconf_log!(
                         "[DynConf] ADOPT: {} = {} (explore_rate={:.2e} > baseline={:.2e}, execs={})",
                         exploring_flag.name(),
                         exploring_flag.get(),
@@ -423,7 +458,7 @@ where
                 } else {
                     // Revert
                     exploring_flag.set(pre_explore_value);
-                    eprintln!(
+                    dynconf_log!(
                         "[DynConf] REVERT: {} back to {} (explore_rate={:.2e} <= baseline={:.2e}, execs={})",
                         exploring_flag.name(),
                         pre_explore_value,
