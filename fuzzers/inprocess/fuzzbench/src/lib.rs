@@ -26,11 +26,13 @@ use libafl::{
     fuzzer::{Fuzzer, StdFuzzer},
     inputs::{BytesInput, HasTargetBytes},
     monitors::{
-        fuzzerlog_end, fuzzerlog_start, fuzzerlog_start_exec_target, fuzzerlog_end_exec_target, fuzzerlog_increase_chances, SimpleMonitor,
+        SimpleMonitor, fuzzerlog_end, fuzzerlog_end_exec_target, fuzzerlog_increase_chances,
+        fuzzerlog_start, fuzzerlog_start_exec_target,
     },
     mutators::{
         HavocScheduledMutator, StdMOptMutator, Tokens, havoc_mutations,
-        token_mutations::I2SRandReplace, tokens_mutations,
+        havoc_mutations::havoc_default_category_map, token_mutations::I2SRandReplace,
+        tokens_mutations,
     },
     observers::{CanTrack, HitcountsMapObserver, TimeObserver},
     schedulers::{
@@ -356,7 +358,9 @@ fn fuzz(
         unsafe {
             libfuzzer_test_one_input(buf);
         }
-        unsafe { fuzzerlog_end_exec_target(); };
+        unsafe {
+            fuzzerlog_end_exec_target();
+        };
         ExitKind::Ok
     };
 
@@ -409,7 +413,9 @@ fn fuzz(
     let disable_mopt = env::var("LIBAFL_DISABLE_MOPT").is_ok();
 
     if disable_mopt {
-        println!("[LIBAFL] MOpt disabled via LIBAFL_DISABLE_MOPT, using HavocScheduledMutator (uniform random selection)");
+        println!(
+            "[LIBAFL] MOpt disabled via LIBAFL_DISABLE_MOPT, using HavocScheduledMutator (uniform random selection)"
+        );
 
         // Setup a randomic Input2State stage
         let i2s = StdMutationalStage::new(HavocScheduledMutator::new(tuple_list!(
@@ -436,12 +442,16 @@ fn fuzz(
             I2SRandReplace::new()
         )));
 
-        // Setup a MOPT mutator
-        let mutator = StdMOptMutator::new(
+        // Setup a MOPT mutator with category-based scheduling (29 mutators → 7 categories)
+        let (cat_map, num_cats, cat_names) = havoc_default_category_map();
+        let mutator = StdMOptMutator::new_with_categories(
             &mut state,
             havoc_mutations().merge(tokens_mutations()),
             7,
             5,
+            cat_map,
+            num_cats,
+            cat_names,
         )?;
 
         let power: StdPowerMutationalStage<_, _, BytesInput, _, _, _> =
