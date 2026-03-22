@@ -358,6 +358,70 @@ impl MOpt {
         }
         Ok(res.into())
     }
+
+    /// Print current MOpt state for debugging
+    pub fn print_state(&self, mode: &str) {
+        if std::env::var("LIBAFL_MOPT_DEBUG").is_ok() {
+            eprintln!("\n========== MOpt State [{}] ==========", mode);
+            eprintln!("Mode: {}", mode);
+            eprintln!("Current Swarm: {}", self.swarm_now);
+            eprintln!("Pilot Time: {} / {}", self.pilot_time, self.period_pilot);
+            eprintln!("Core Time: {} / {}", self.core_time, self.period_core);
+            eprintln!("Total Finds: {}", self.total_finds);
+            eprintln!("PSO Generation: {} / {}", self.g_now, self.g_max);
+            eprintln!("Inertia Weight: {:.4}", self.w_now);
+
+            eprintln!("\n--- Current Swarm {} Probabilities ---", self.swarm_now);
+            for i in 0..self.operator_num {
+                let prob = if i == 0 {
+                    self.probability_now[self.swarm_now][i]
+                } else {
+                    self.probability_now[self.swarm_now][i] - self.probability_now[self.swarm_now][i - 1]
+                };
+                eprintln!("  Operator {:2}: {:.4} ({:.2}%)", i, prob, prob * 100.0);
+            }
+
+            if mode == "Pilot" {
+                eprintln!("\n--- Pilot Mode Statistics ---");
+                for i in 0..self.operator_num {
+                    let finds = self.pilot_operator_finds_v2[self.swarm_now][i];
+                    let cycles = self.pilot_operator_cycles_v2[self.swarm_now][i];
+                    let efficiency = if cycles > 0 {
+                        (finds as f64) / (cycles as f64)
+                    } else {
+                        0.0
+                    };
+                    eprintln!("  Op {:2}: finds={:4}, cycles={:6}, eff={:.6}",
+                             i, finds, cycles, efficiency);
+                }
+            } else if mode == "Core" {
+                eprintln!("\n--- Core Mode Statistics ---");
+                for i in 0..self.operator_num {
+                    let finds = self.core_operator_finds_v2[i];
+                    let cycles = self.core_operator_cycles_v2[i];
+                    let efficiency = if cycles > 0 {
+                        (finds as f64) / (cycles as f64)
+                    } else {
+                        0.0
+                    };
+                    eprintln!("  Op {:2}: finds={:4}, cycles={:6}, eff={:.6}",
+                             i, finds, cycles, efficiency);
+                }
+            }
+
+            eprintln!("\n--- Swarm Fitness ---");
+            for i in 0..self.swarm_num {
+                eprintln!("  Swarm {}: {:.6}", i, self.swarm_fitness[i]);
+            }
+
+            eprintln!("\n--- Global Best (g_best) ---");
+            for i in 0..self.operator_num {
+                eprintln!("  Op {:2}: {:.4}", i, self.g_best[i]);
+            }
+
+            eprintln!("=====================================\n");
+        }
+    }
 }
 
 const V_MAX: f64 = 1.0;
@@ -417,7 +481,14 @@ where
                     }
                 }
 
+                // Print state periodically in Core mode
+                if mopt.core_time % 10000 == 0 {
+                    mopt.print_state("Core");
+                }
+
                 if mopt.core_time > mopt.period_core {
+                    eprintln!("\n[MOpt] Core fuzzing period completed, switching to Pilot mode");
+                    mopt.print_state("Core");
                     mopt.core_time = 0;
                     let total_finds = mopt.total_finds;
                     mopt.finds_until_last_swarm = total_finds;
@@ -445,10 +516,20 @@ where
                     }
                 }
 
+                // Print state periodically in Pilot mode
+                if mopt.pilot_time % 10000 == 0 {
+                    mopt.print_state("Pilot");
+                }
+
                 if mopt.pilot_time > mopt.period_pilot {
                     let new_finds = mopt.total_finds - mopt.finds_until_last_swarm;
                     let f = (new_finds as f64) / ((mopt.pilot_time as f64) / (PERIOD_PILOT_COEF));
                     mopt.swarm_fitness[swarm_now] = f;
+
+                    eprintln!("\n[MOpt] Pilot swarm {} completed: fitness={:.6}, new_finds={}",
+                             swarm_now, f, new_finds);
+                    mopt.print_state("Pilot");
+
                     mopt.pilot_time = 0;
                     let total_finds = mopt.total_finds;
                     mopt.finds_until_last_swarm = total_finds;
@@ -499,6 +580,9 @@ where
                                 best_swarm = i;
                             }
                         }
+
+                        eprintln!("[MOpt] All pilot swarms done. Best swarm: {} (fitness={:.6}), entering Core mode",
+                                 best_swarm, swarm_eff);
 
                         mopt.swarm_now = best_swarm;
                     }
