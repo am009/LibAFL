@@ -2,8 +2,9 @@
 //!
 //! It uses a modified Particle Swarm Optimization algorithm to determine an optimal distribution of mutators.
 //! See <https://github.com/puppet-meteor/MOpt-AFL> and <https://www.usenix.org/conference/usenixsecurity19/presentation/lyu>
-use alloc::{borrow::Cow, string::ToString, vec::Vec};
+use alloc::{borrow::Cow, string::String, string::ToString, vec, vec::Vec};
 use core::fmt::{self, Debug};
+use core::num::NonZeroUsize;
 
 use libafl_bolts::{
     Named,
@@ -101,6 +102,14 @@ pub struct MOpt {
     pub core_operator_cycles_v2: Vec<u64>,
     /// (Core Mode) The number of mutation operator used till last execution
     pub core_operator_cycles_v3: Vec<u64>,
+    /// Mapping from mutator index to category id
+    pub mutator_to_category: Vec<usize>,
+    /// Category id to list of mutator indices
+    pub category_members: Vec<Vec<usize>>,
+    /// Total number of actual mutators (may differ from operator_num when using categories)
+    pub total_mutators: usize,
+    /// Human-readable names for each category/operator
+    pub category_names: Vec<String>,
 }
 
 libafl_bolts::impl_serdeany!(MOpt);
@@ -151,7 +160,13 @@ const PERIOD_PILOT_COEF: f64 = 5000.0;
 
 impl MOpt {
     /// Creates a new [`struct@MOpt`] instance.
+    /// Each mutator is its own category (identity mapping) for backward compatibility.
     pub fn new(operator_num: usize, swarm_num: usize, rand_seed: u64) -> Result<Self, Error> {
+        // Identity mapping: each mutator is its own category
+        let mutator_to_category: Vec<usize> = (0..operator_num).collect();
+        let category_members: Vec<Vec<usize>> = (0..operator_num).map(|i| vec![i]).collect();
+        let category_names: Vec<String> = (0..operator_num).map(|i| format!("Op {i}")).collect();
+
         let mut mopt = Self {
             rand: StdRand::with_seed(rand_seed),
             total_finds: 0,
@@ -186,6 +201,70 @@ impl MOpt {
             core_operator_cycles: vec![0; operator_num],
             core_operator_cycles_v2: vec![0; operator_num],
             core_operator_cycles_v3: vec![0; operator_num],
+            mutator_to_category,
+            category_members,
+            total_mutators: operator_num,
+            category_names,
+        };
+        mopt.pso_initialize()?;
+        Ok(mopt)
+    }
+
+    /// Creates a new [`struct@MOpt`] instance with category-based scheduling.
+    /// PSO operates on `num_categories` categories; within each category, a mutator is chosen uniformly at random.
+    pub fn new_with_categories(
+        total_mutators: usize,
+        mutator_to_category: Vec<usize>,
+        num_categories: usize,
+        category_names: Vec<String>,
+        swarm_num: usize,
+        rand_seed: u64,
+    ) -> Result<Self, Error> {
+        // Build category_members from mutator_to_category
+        let mut category_members: Vec<Vec<usize>> = vec![vec![]; num_categories];
+        for (mutator_idx, &cat) in mutator_to_category.iter().enumerate() {
+            category_members[cat].push(mutator_idx);
+        }
+
+        let operator_num = num_categories;
+        let mut mopt = Self {
+            rand: StdRand::with_seed(rand_seed),
+            total_finds: 0,
+            finds_until_last_swarm: 0,
+            w_init: 0.9,
+            w_end: 0.3,
+            w_now: 0.0,
+            g_now: 0.0,
+            g_max: 5000.0,
+            operator_num,
+            swarm_num,
+            period_pilot: 50000,
+            period_core: 500000,
+            pilot_time: 0,
+            core_time: 0,
+            swarm_now: 0,
+            x_now: vec![vec![0.0; operator_num]; swarm_num],
+            l_best: vec![vec![0.0; operator_num]; swarm_num],
+            eff_best: vec![vec![0.0; operator_num]; swarm_num],
+            g_best: vec![0.0; operator_num],
+            v_now: vec![vec![0.0; operator_num]; swarm_num],
+            probability_now: vec![vec![0.0; operator_num]; swarm_num],
+            swarm_fitness: vec![0.0; swarm_num],
+            pilot_operator_finds: vec![vec![0; operator_num]; swarm_num],
+            pilot_operator_finds_v2: vec![vec![0; operator_num]; swarm_num],
+            pilot_operator_cycles: vec![vec![0; operator_num]; swarm_num],
+            pilot_operator_cycles_v2: vec![vec![0; operator_num]; swarm_num],
+            pilot_operator_cycles_v3: vec![vec![0; operator_num]; swarm_num],
+            operator_finds_puppet: vec![0; operator_num],
+            core_operator_finds: vec![0; operator_num],
+            core_operator_finds_v2: vec![0; operator_num],
+            core_operator_cycles: vec![0; operator_num],
+            core_operator_cycles_v2: vec![0; operator_num],
+            core_operator_cycles_v3: vec![0; operator_num],
+            mutator_to_category,
+            category_members,
+            total_mutators,
+            category_names,
         };
         mopt.pso_initialize()?;
         Ok(mopt)
@@ -313,6 +392,9 @@ impl MOpt {
 
     /// This function is used to decide the operator that we want to apply next
     /// see <https://github.com/puppet-meteor/MOpt-AFL/blob/master/MOpt/afl-fuzz.c#L397>
+    ///
+    /// When using categories, PSO selects a category, then a mutator is chosen
+    /// uniformly at random within that category.
     pub fn select_algorithm(&mut self) -> Result<MutationId, Error> {
         // Log that MOpt scheduling is enabled (only once)
         #[cfg(feature = "introspection")]
@@ -356,7 +438,17 @@ impl MOpt {
                 "MOpt: Error in select_algorithm".to_string(),
             ));
         }
-        Ok(res.into())
+
+        // `res` is a category index. Pick a random mutator within the category.
+        let members = &self.category_members[res];
+        let mutator_idx = if members.len() == 1 {
+            members[0]
+        } else {
+            let member_idx = self.rand.below(NonZeroUsize::new(members.len()).unwrap());
+            members[member_idx]
+        };
+
+        Ok(mutator_idx.into())
     }
 
     /// Print current MOpt state for debugging
@@ -370,6 +462,7 @@ impl MOpt {
             eprintln!("Total Finds: {}", self.total_finds);
             eprintln!("PSO Generation: {} / {}", self.g_now, self.g_max);
             eprintln!("Inertia Weight: {:.4}", self.w_now);
+            eprintln!("Categories: {} (total mutators: {})", self.operator_num, self.total_mutators);
 
             eprintln!("\n--- Current Swarm {} Probabilities ---", self.swarm_now);
             for i in 0..self.operator_num {
@@ -378,7 +471,8 @@ impl MOpt {
                 } else {
                     self.probability_now[self.swarm_now][i] - self.probability_now[self.swarm_now][i - 1]
                 };
-                eprintln!("  Operator {:2}: {:.4} ({:.2}%)", i, prob, prob * 100.0);
+                let name = &self.category_names[i];
+                eprintln!("  {:2} {:20}: {:.4} ({:.2}%)", i, name, prob, prob * 100.0);
             }
 
             if mode == "Pilot" {
@@ -391,8 +485,9 @@ impl MOpt {
                     } else {
                         0.0
                     };
-                    eprintln!("  Op {:2}: finds={:4}, cycles={:6}, eff={:.6}",
-                             i, finds, cycles, efficiency);
+                    let name = &self.category_names[i];
+                    eprintln!("  {:2} {:20}: finds={:4}, cycles={:6}, eff={:.6}",
+                             i, name, finds, cycles, efficiency);
                 }
             } else if mode == "Core" {
                 eprintln!("\n--- Core Mode Statistics ---");
@@ -404,8 +499,9 @@ impl MOpt {
                     } else {
                         0.0
                     };
-                    eprintln!("  Op {:2}: finds={:4}, cycles={:6}, eff={:.6}",
-                             i, finds, cycles, efficiency);
+                    let name = &self.category_names[i];
+                    eprintln!("  {:2} {:20}: finds={:4}, cycles={:6}, eff={:.6}",
+                             i, name, finds, cycles, efficiency);
                 }
             }
 
@@ -416,7 +512,8 @@ impl MOpt {
 
             eprintln!("\n--- Global Best (g_best) ---");
             for i in 0..self.operator_num {
-                eprintln!("  Op {:2}: {:.4}", i, self.g_best[i]);
+                let name = &self.category_names[i];
+                eprintln!("  {:2} {:20}: {:.4}", i, name, self.g_best[i]);
             }
 
             eprintln!("=====================================\n");
@@ -618,6 +715,42 @@ impl<MT> StdMOptMutator<MT> {
             max_stack_pow,
         })
     }
+
+    /// Create a new [`StdMOptMutator`] with category-based scheduling.
+    /// PSO operates on `num_categories` categories; within each category, a mutator is chosen uniformly at random.
+    pub fn new_with_categories<S>(
+        state: &mut S,
+        mutations: MT,
+        max_stack_pow: usize,
+        swarm_num: usize,
+        mutator_to_category: Vec<usize>,
+        num_categories: usize,
+        category_names: Vec<String>,
+    ) -> Result<Self, Error>
+    where
+        S: HasMetadata + HasRand,
+        MT: NamedTuple + HasConstLen,
+    {
+        if !state.has_metadata::<MOpt>() {
+            let rand_seed = state.rand_mut().next();
+            state.add_metadata::<MOpt>(MOpt::new_with_categories(
+                MT::LEN,
+                mutator_to_category,
+                num_categories,
+                category_names,
+                swarm_num,
+                rand_seed,
+            )?);
+        }
+
+        Ok(Self {
+            name: Cow::from(format!("StdMOptMutator[{}]", mutations.names().join(","))),
+            mode: MOptMode::Pilotfuzzing,
+            finds_before: 0,
+            mutations,
+            max_stack_pow,
+        })
+    }
     fn core_mutate<I, S>(&mut self, state: &mut S, input: &mut I) -> Result<MutationResult, Error>
     where
         S: HasMetadata + HasRand + HasSolutions<I> + HasCorpus<I>,
@@ -636,11 +769,9 @@ impl<MT> StdMOptMutator<MT> {
                 r = MutationResult::Mutated;
             }
 
-            state
-                .metadata_map_mut()
-                .get_mut::<MOpt>()
-                .unwrap()
-                .core_operator_cycles_v2[idx.0] += 1;
+            let mopt = state.metadata_map_mut().get_mut::<MOpt>().unwrap();
+            let cat = mopt.mutator_to_category[idx.0];
+            mopt.core_operator_cycles_v2[cat] += 1;
         }
         Ok(r)
     }
@@ -669,11 +800,9 @@ impl<MT> StdMOptMutator<MT> {
                 r = MutationResult::Mutated;
             }
 
-            state
-                .metadata_map_mut()
-                .get_mut::<MOpt>()
-                .unwrap()
-                .pilot_operator_cycles_v2[swarm_now][idx.0] += 1;
+            let mopt = state.metadata_map_mut().get_mut::<MOpt>().unwrap();
+            let cat = mopt.mutator_to_category[idx.0];
+            mopt.pilot_operator_cycles_v2[swarm_now][cat] += 1;
         }
 
         Ok(r)
